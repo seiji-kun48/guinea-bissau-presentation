@@ -88,24 +88,6 @@
       <div class="ctrl-polaroid-grid" id="polaroidCtrlGrid"></div>
     </section>
 
-    <!-- Remote Touchpad & Laser Pointer for Host Screen -->
-    <section class="ctrl-card">
-      <div class="ctrl-card-head">
-        <h2>🖱️ ทัชแพดคุมหน้าจอ Host (Touchpad &amp; Laser)</h2>
-        <button class="btn-scan" id="hideCursorBtn">🙈 ซ่อนจุดชี้</button>
-      </div>
-      <div class="touchpad-surface" id="touchpadSurface">
-        <div class="touchpad-mirror-wrap">
-          <iframe id="touchpadMirrorFrame" class="touchpad-mirror-iframe" src="host.html?mirror=1" tabindex="-1" title="Host Mirror"></iframe>
-        </div>
-        <div class="touchpad-dot" id="touchpadDot"></div>
-      </div>
-      <div class="ctrl-show-subrow">
-        <button class="ctrl-tool-btn" id="tapClickBtn">👆 คลิกตำแหน่งที่ชี้ (Click)</button>
-        <button class="ctrl-tool-btn" id="centerCursorBtn">🎯 รีเซ็ตจุดชี้ตรงกลาง</button>
-      </div>
-    </section>
-
     <!-- Fine-Grained Audio & Video Controls -->
     <section class="ctrl-card">
       <div class="ctrl-card-head">
@@ -189,39 +171,10 @@
       ];
 
       let currentIndex = 0;
-      let currentMode = 'standby';
       let currentCueId = '0';
-      let currentIsPlayingVideo = false;
-      let lastHostState = { mode: 'standby', sceneIndex: 0, isPlayingVideo: false };
       let autoAdvanceOn = true;
       let autoVoiceOn = true;
       let connectedHostId = null;
-      const touchpadMirrorFrame = document.getElementById('touchpadMirrorFrame');
-      const touchpadSurfaceEl = document.getElementById('touchpadSurface');
-
-      function scaleMirrorIframe() {
-        if (!touchpadMirrorFrame || !touchpadSurfaceEl) return;
-        const w = touchpadSurfaceEl.clientWidth || 320;
-        const scale = w / 1280;
-        touchpadMirrorFrame.style.transform = `scale(${scale})`;
-      }
-
-      function renderTouchpadPreview() {
-        scaleMirrorIframe();
-        if (touchpadMirrorFrame && touchpadMirrorFrame.contentWindow) {
-          touchpadMirrorFrame.contentWindow.postMessage({ type: 'mirrorState', state: lastHostState }, '*');
-        }
-      }
-
-      if (touchpadMirrorFrame) {
-        touchpadMirrorFrame.addEventListener('load', () => {
-          renderTouchpadPreview();
-        });
-      }
-      if (typeof ResizeObserver !== 'undefined' && touchpadSurfaceEl) {
-        new ResizeObserver(scaleMirrorIframe).observe(touchpadSurfaceEl);
-      }
-      window.addEventListener('resize', scaleMirrorIframe);
 
       function buildCueSheet() {
         cueSheetList.innerHTML = CUE_SCRIPT.map((c) => `
@@ -271,7 +224,6 @@
       highlightCue('0');
 
       function updateHostModeUI(mode) {
-        currentMode = mode || 'standby';
         hostModePill.classList.remove('live', 'ending');
         if (mode === 'live') {
           hostModePill.textContent = '🟢 กำลังนำเสนอ (Live)';
@@ -285,7 +237,6 @@
           hostModePill.textContent = '⏳ หน้าเตรียมพร้อม (Standby)';
           startShowCtrlBtn.textContent = '▶ เริ่มนำเสนอ (Start Show)';
         }
-        renderTouchpadPreview();
       }
 
       function renderScript(index) {
@@ -371,10 +322,6 @@
           }
         },
         onStateUpdate: (state) => {
-          lastHostState = { ...lastHostState, ...state };
-          if (typeof state.isPlayingVideo === 'boolean') {
-            currentIsPlayingVideo = state.isPlayingVideo;
-          }
           if (state.mode) {
             updateHostModeUI(state.mode);
           }
@@ -387,7 +334,6 @@
           if (typeof state.autoAdvance === 'boolean' || typeof state.autoVoice === 'boolean') {
             updateAutoTogglesUI(state.autoAdvance, state.autoVoice);
           }
-          renderTouchpadPreview();
         },
         onTransportChange: (info) => {
           const channels = [];
@@ -402,7 +348,6 @@
       document.getElementById('scanBtn').addEventListener('click', () => ctrlSync.scanHosts());
       startShowCtrlBtn.addEventListener('click', () => {
         renderScript(0);
-      renderTouchpadPreview();
         updateHostModeUI('live');
         ctrlSync.sendCommand('startShow');
       });
@@ -464,92 +409,6 @@
         }, 60);
       });
 
-      // 16:9 Remote Touchpad & Laser Pointer (Drag to move, Tap to click on Host!)
-      const touchpadSurface = document.getElementById('touchpadSurface');
-      const touchpadDot = document.getElementById('touchpadDot');
-      let padX = 0.5;
-      let padY = 0.5;
-      let padDown = false;
-      let padDownTime = 0;
-      let padStartX = 0;
-      let padStartY = 0;
-      let padMovedDist = 0;
-      let lastPadSend = 0;
-
-      function updatePadDot(nx, ny, show = true) {
-        padX = Math.max(0, Math.min(1, nx));
-        padY = Math.max(0, Math.min(1, ny));
-        touchpadDot.style.left = `${(padX * 100).toFixed(2)}%`;
-        touchpadDot.style.top = `${(padY * 100).toFixed(2)}%`;
-        touchpadDot.classList.toggle('visible', show);
-      }
-
-      function sendPointerMove(nx, ny, force = false) {
-        const now = Date.now();
-        if (!force && now - lastPadSend < 36) return;
-        lastPadSend = now;
-        ctrlSync.sendCommand('pointerMove', { x: Number(nx.toFixed(4)), y: Number(ny.toFixed(4)), visible: true });
-      }
-
-      function getNormPos(e) {
-        const rect = touchpadSurface.getBoundingClientRect();
-        return {
-          x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
-          y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
-        };
-      }
-
-      touchpadSurface.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        touchpadSurface.setPointerCapture?.(e.pointerId);
-        padDown = true;
-        padDownTime = Date.now();
-        padStartX = e.clientX;
-        padStartY = e.clientY;
-        padMovedDist = 0;
-        const pos = getNormPos(e);
-        updatePadDot(pos.x, pos.y, true);
-        sendPointerMove(pos.x, pos.y, true);
-      });
-
-      touchpadSurface.addEventListener('pointermove', (e) => {
-        if (!padDown) return;
-        e.preventDefault();
-        padMovedDist += Math.hypot(e.clientX - padStartX, e.clientY - padStartY);
-        padStartX = e.clientX;
-        padStartY = e.clientY;
-        const pos = getNormPos(e);
-        updatePadDot(pos.x, pos.y, true);
-        sendPointerMove(pos.x, pos.y, false);
-      });
-
-      touchpadSurface.addEventListener('pointerup', (e) => {
-        if (!padDown) return;
-        padDown = false;
-        const elapsed = Date.now() - padDownTime;
-        const pos = getNormPos(e);
-        updatePadDot(pos.x, pos.y, true);
-        if (elapsed < 260 && padMovedDist < 12) {
-          ctrlSync.sendCommand('pointerClick', { x: Number(pos.x.toFixed(4)), y: Number(pos.y.toFixed(4)) });
-        } else {
-          sendPointerMove(pos.x, pos.y, true);
-        }
-      });
-
-      touchpadSurface.addEventListener('pointercancel', () => { padDown = false; });
-
-      document.getElementById('tapClickBtn').addEventListener('click', () => {
-        ctrlSync.sendCommand('pointerClick', { x: Number(padX.toFixed(4)), y: Number(padY.toFixed(4)) });
-      });
-      document.getElementById('centerCursorBtn').addEventListener('click', () => {
-        updatePadDot(0.5, 0.5, true);
-        sendPointerMove(0.5, 0.5, true);
-      });
-      document.getElementById('hideCursorBtn').addEventListener('click', () => {
-        touchpadDot.classList.remove('visible');
-        ctrlSync.sendCommand('pointerMove', { x: padX, y: padY, visible: false });
-      });
-
       document.querySelectorAll('.react-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           ctrlSync.sendCommand('react', { label: btn.dataset.react });
@@ -564,7 +423,6 @@
       }
 
       renderScript(0);
-      renderTouchpadPreview();
       ctrlSync.start().then(() => {
         if (urlHost) {
           ctrlSync.connectToHost(urlHost);

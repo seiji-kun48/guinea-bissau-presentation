@@ -122,6 +122,15 @@
               <span class="standby-dot"></span>
               <span id="standbyAudioText">🔇 คลิกที่หน้าจอนี้ 1 ครั้งเพื่อปลดล็อกเสียงก่อนเริ่ม</span>
             </div>
+            <div class="standby-conn-pill" id="standbyPreloadPill" style="width:100%;flex-direction:column;align-items:stretch;gap:6px;border-radius:14px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="standby-dot"></span>
+                <span id="standbyPreloadText">⏳ กำลังโหลดไฟล์เสียง/วิดีโอล่วงหน้า... 0%</span>
+              </div>
+              <div style="width:100%;height:6px;background:rgba(255,255,255,0.12);border-radius:999px;overflow:hidden;">
+                <div id="standbyPreloadBar" style="width:0%;height:100%;background:linear-gradient(90deg,#CE1126,#FCD116,#009E49);transition:width 0.18s ease;"></div>
+              </div>
+            </div>
             <div class="standby-hint">
               • เปิดหน้า <strong>control.html</strong> บนมือถือหรือสแกน QR ด้านซ้าย<br />
               • กดปุ่ม <strong>เริ่มนำเสนอ</strong> จากหน้านี้ หรือสั่งเริ่มจากมือถือได้ทันที<br />
@@ -245,6 +254,9 @@
       const standbyConnText = document.getElementById('standbyConnText');
       const standbyAudioPill = document.getElementById('standbyAudioPill');
       const standbyAudioText = document.getElementById('standbyAudioText');
+      const standbyPreloadPill = document.getElementById('standbyPreloadPill');
+      const standbyPreloadText = document.getElementById('standbyPreloadText');
+      const standbyPreloadBar = document.getElementById('standbyPreloadBar');
       const audioUnlockBanner = document.getElementById('audioUnlockBanner');
       const fsPromptBanner = document.getElementById('fsPromptBanner');
       const remoteCursor = document.getElementById('remoteCursor');
@@ -265,6 +277,75 @@
       let fsPromptTimer = null;
       let controllerConnected = false;
       let audioUnlocked = false;
+      const assetCache = new Map();
+
+      function resolveAsset(url) {
+        if (!url) return url;
+        return assetCache.get(url) || url;
+      }
+
+      function collectAllAssetUrls() {
+        const list = [];
+        const add = (u) => { if (u && !list.includes(u)) list.push(u); };
+        // Priority 1: All Audio (so voice & BGM have 0ms delay immediately!)
+        add('assets/audio/bgm_gumbe.mp3');
+        add('assets/audio/sfx_next.mp3');
+        scenes.forEach((s) => add(s.audio));
+        // Priority 2: Intro / Transition / Outro Videos
+        add(vnMedia.introVideo);
+        scenes.forEach((s) => add(s.transitionAfter));
+        add(vnMedia.outroVideo);
+        // Priority 3: Character Bust-Up WebM Videos & Fallback PNGs
+        scenes.forEach((s) => {
+          if (s.leftSprite) { add(s.leftSprite.video); add(s.leftSprite.bust); }
+          if (s.rightSprite) { add(s.rightSprite.video); add(s.rightSprite.bust); }
+        });
+        // Priority 4: Scene Backgrounds & Polaroid Photos
+        scenes.forEach((s) => {
+          add(s.bg);
+          (s.cards || []).forEach((c) => add(c.img));
+        });
+        return list;
+      }
+
+      async function preloadAllAssets() {
+        if (isMirrorMode) return;
+        const urls = collectAllAssetUrls();
+        const total = urls.length;
+        let done = 0;
+
+        const updateUI = () => {
+          const pct = Math.round((done / Math.max(1, total)) * 100);
+          standbyPreloadBar.style.width = `${pct}%`;
+          if (done >= total) {
+            standbyPreloadPill.classList.add('connected');
+            standbyPreloadText.textContent = `✅ โหลดไฟล์ทั้งหมดครบแล้ว (${done}/${total}) — พร้อมนำเสนอแบบไร้ดีเลย์!`;
+          } else {
+            standbyPreloadText.textContent = `⏳ กำลังโหลดไฟล์เสียง/วิดีโอล่วงหน้า... ${pct}% (${done}/${total})`;
+          }
+        };
+        updateUI();
+
+        const queue = urls.slice();
+        const workers = Array.from({ length: 6 }, async () => {
+          while (queue.length) {
+            const url = queue.shift();
+            try {
+              const res = await fetch(url);
+              if (res.ok) {
+                const blob = await res.blob();
+                const objUrl = URL.createObjectURL(blob);
+                assetCache.set(url, objUrl);
+                if (url === 'assets/audio/bgm_gumbe.mp3' && videoBgm.paused) videoBgm.src = objUrl;
+                if (url === 'assets/audio/sfx_next.mp3' && sfxNext.paused) sfxNext.src = objUrl;
+              }
+            } catch {}
+            done += 1;
+            updateUI();
+          }
+        });
+        await Promise.all(workers);
+      }
 
       if (isMirrorMode) {
         document.body.classList.add('mirror-mode');
@@ -442,7 +523,7 @@
         stopAudio();
         handoffTriggered = false;
         if (!audioEnabled || !src) return;
-        sceneAudio.src = src;
+        sceneAudio.src = resolveAsset(src);
         sceneAudio.play().then(() => {
           unlockAudio();
           audioUnlockBanner.classList.add('hidden');
@@ -509,7 +590,7 @@
         // Keep muted so Chrome NEVER blocks Intro/Transition/Outro playback even when triggered remotely!
         chibiVideo.muted = true;
         chibiVideo.currentTime = 0;
-        chibiVideo.src = src;
+        chibiVideo.src = resolveAsset(src);
         videoOverlay.classList.remove('hidden');
         if (audioEnabled) {
           try {
@@ -559,7 +640,7 @@
         const card = (s && s.cards && s.cards[cardIndex]) ? s.cards[cardIndex] : null;
         if (!card) return;
         openPolaroidIndex = cardIndex;
-        polaroidModalImg.src = card.img;
+        polaroidModalImg.src = resolveAsset(card.img);
         polaroidModalImg.alt = card.labelPlain || '';
         polaroidModalJa.innerHTML = card.labelJa;
         polaroidModalTh.textContent = card.labelTh || '';
@@ -618,7 +699,7 @@
           return;
         }
         // Static Bust-Up 2.5D BJD fallback while per-scene video is not yet added
-        imgEl.src = cfg.bust;
+        imgEl.src = resolveAsset(cfg.bust);
         imgEl.alt = cfg.alt || '';
         imgEl.classList.remove('hidden');
         vidEl.classList.add('hidden');
@@ -636,7 +717,7 @@
             imgEl.classList.remove('hidden');
           };
           vidEl.dataset.loadedSrc = cfg.video;
-          vidEl.src = cfg.video;
+          vidEl.src = resolveAsset(cfg.video);
         }
 
         slot.classList.add(cfg.active ? 'speaking' : 'dimmed');
@@ -649,7 +730,7 @@
         idx = newIdx;
         const s = scenes[idx];
 
-        vnBg.style.backgroundImage = `url('${s.bg}')`;
+        vnBg.style.backgroundImage = `url('${resolveAsset(s.bg)}')`;
         locJa.innerHTML = `${s.chapter} • ${s.locationJa}`;
         locTh.textContent = s.locationTh;
 
@@ -666,7 +747,7 @@
         const tilts = [-3.0, 2.2, -1.8];
         cardsRow.innerHTML = (s.cards || []).map((c, i) => `
           <button type="button" class="vn-polaroid ${c.contain ? 'contain' : ''}" data-card-idx="${i}" style="--tilt:${tilts[i % tilts.length]}deg" title="คลิกเพื่อขยายภาพโพลารอยด์">
-            <img src="${c.img}" alt="${c.labelPlain || ''}" />
+            <img src="${resolveAsset(c.img)}" alt="${c.labelPlain || ''}" />
             <div class="p-ja">${c.labelJa}</div>
             <div class="p-th" ${showThai ? '' : 'style="display:none"'}>${c.labelTh}</div>
           </button>
@@ -1123,6 +1204,7 @@
           standbyUrlText.textContent = controlUrl;
           renderQr(controlUrl);
           showStandbyScreen();
+          preloadAllAssets();
         });
       }
     })();
