@@ -44,18 +44,31 @@
       </div>
     </section>
 
-    <!-- Presenter Script Card -->
+    <!-- Highlighted Full Presenter Script Cue Sheet (0 -> 0.1 -> ... -> 7) -->
     <section class="ctrl-card script-card">
-      <div class="script-scene-badge" id="scriptBadge">Scene 01 / 07</div>
-      <div class="script-ja-main" id="scriptJa">おはようございます。今回はギニアビサウについてプレゼンします。</div>
-      <div class="script-th-main" id="scriptTh">อรุณสวัสดิ์ครับ ครั้งนี้ผมจะมานำเสนอเรื่องประเทศกินี-บิสเซาครับ</div>
-      <div class="script-next-preview" id="scriptNext">ถัดไป: ...</div>
+      <div class="ctrl-card-head">
+        <h2>📜 โพยบทพูดแบบไฮไลต์ (แตะเพื่อข้ามจุดได้)</h2>
+        <span class="script-scene-badge" id="scriptBadge" style="margin:0;">0 • Standby</span>
+      </div>
+      <div class="cue-sheet-list" id="cueSheetList"></div>
     </section>
 
-    <!-- Main Playback Controls -->
-    <section class="ctrl-main-actions">
-      <button class="ctrl-btn-big ctrl-btn-prev" id="prevBtn">◀ ย้อนกลับ</button>
-      <button class="ctrl-btn-big ctrl-btn-next" id="nextBtn">▶ เดินบทต่อ (Next)</button>
+    <!-- Main Playback & Character Voice Controls -->
+    <section class="ctrl-card">
+      <div class="ctrl-main-actions" style="margin-bottom:0;">
+        <button class="ctrl-btn-big ctrl-btn-prev" id="prevBtn">◀ ย้อนกลับ</button>
+        <button class="ctrl-btn-big ctrl-btn-next" id="nextBtn">▶ เดินบทต่อ (Next)</button>
+      </div>
+      <button class="ctrl-btn-voice" id="playVoiceMainBtn">🎙️ เริ่มเสียงพูดตัวละคร (Play Voice)</button>
+      <div class="ctrl-show-subrow" style="margin-top:8px;">
+        <button class="ctrl-toggle-pill on" id="autoAdvanceBtn"><span>🔄 ไปต่อหลังคั่นฉากอัตโนมัติ</span><strong id="autoAdvanceState">ON</strong></button>
+        <button class="ctrl-toggle-pill on" id="autoVoiceBtn"><span>🎙️ เสียงตัวละครอัตโนมัติ</span><strong id="autoVoiceState">ON</strong></button>
+      </div>
+      <div class="ctrl-tools-grid" style="margin-top:8px; grid-template-columns: repeat(3, 1fr);">
+        <button class="ctrl-tool-btn" id="pauseVideoCtrlBtn">⏯ หยุด/เล่นคั่นฉาก</button>
+        <button class="ctrl-tool-btn" id="replayTransCtrlBtn">🔁 เล่นคั่นฉากซ้ำ</button>
+        <button class="ctrl-tool-btn" id="skipTransCtrlBtn">⏭ เข้าฉากถัดไป</button>
+      </div>
     </section>
 
     <!-- Jump to Scene -->
@@ -143,18 +156,89 @@
       const connStatus = document.getElementById('connStatus');
       const transportLabel = document.getElementById('transportLabel');
       const scriptBadge = document.getElementById('scriptBadge');
-      const scriptJa = document.getElementById('scriptJa');
-      const scriptTh = document.getElementById('scriptTh');
-      const scriptNext = document.getElementById('scriptNext');
+      const cueSheetList = document.getElementById('cueSheetList');
       const sceneGrid = document.getElementById('sceneGrid');
       const polaroidCtrlGrid = document.getElementById('polaroidCtrlGrid');
       const hostModePill = document.getElementById('hostModePill');
       const startShowCtrlBtn = document.getElementById('startShowCtrlBtn');
       const standbyCtrlBtn = document.getElementById('standbyCtrlBtn');
       const endingCtrlBtn = document.getElementById('endingCtrlBtn');
+      const playVoiceMainBtn = document.getElementById('playVoiceMainBtn');
+      const autoAdvanceBtn = document.getElementById('autoAdvanceBtn');
+      const autoAdvanceState = document.getElementById('autoAdvanceState');
+      const autoVoiceBtn = document.getElementById('autoVoiceBtn');
+      const autoVoiceState = document.getElementById('autoVoiceState');
+      const pauseVideoCtrlBtn = document.getElementById('pauseVideoCtrlBtn');
+      const replayTransCtrlBtn = document.getElementById('replayTransCtrlBtn');
+      const skipTransCtrlBtn = document.getElementById('skipTransCtrlBtn');
+
+      const CUE_SCRIPT = [
+        { id: '0',     tag: '0',     trans: false, html: 'おはようございます。<ruby>今回<rt>こんかい</rt></ruby>はギニアビサウについてプレゼンします。' },
+        { id: '0.1',   tag: '0.1',   trans: true,  html: 'では、ケンジくんと<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>行<rt>い</rt></ruby>きましょう。' },
+        { id: '1',     tag: '1',     trans: false, html: 'まず、みんなの<ruby>会話<rt>かいわ</rt></ruby>を<ruby>聞<rt>き</rt></ruby>いて、<ruby>私<rt>わたし</rt></ruby>が<ruby>簡単<rt>かんたん</rt></ruby>に<ruby>説明<rt>せつめい</rt></ruby>します。' },
+        { id: '1.1',   tag: '1.1',   trans: true,  html: 'ケンジくんはギニアビサウ<ruby>人<rt>じん</rt></ruby>の<ruby>友達<rt>ともだち</rt></ruby>と<ruby>会<rt>あ</rt></ruby>いました。' },
+        { id: '2',     tag: '2',     trans: false, html: '<ruby>彼<rt>かれ</rt></ruby>はマテウスです。マテウスは「ギニアビサウは<ruby>小<rt>ちい</rt></ruby>さな<ruby>国<rt>くに</rt></ruby>で、<ruby>人口<rt>じんこう</rt></ruby>は 210<ruby>万<rt>まん</rt></ruby>〜220<ruby>万人<rt>まんにん</rt></ruby>くらいです」と<ruby>言<rt>い</rt></ruby>っています。' },
+        { id: '2.1-3', tag: '2.1-3', trans: false, html: 'それから、<ruby>首都<rt>しゅと</rt></ruby>はビサウです。' },
+        { id: '3.1',   tag: '3.1',   trans: true,  html: 'では、<ruby>次<rt>つぎ</rt></ruby>の<ruby>場所<rt>ばしょ</rt></ruby>に<ruby>行<rt>い</rt></ruby>きましょう。' },
+        { id: '4',     tag: '4',     trans: false, html: '<ruby>右<rt>みぎ</rt></ruby>の<ruby>人<rt>ひと</rt></ruby>はマテウスの<ruby>妹<rt>いもうと</rt></ruby>のアマリアさんです。アマリアは「この<ruby>国<rt>くに</rt></ruby>の<ruby>気候<rt>きこう</rt></ruby>は<ruby>蒸<rt>む</rt></ruby>し<ruby>暑<rt>あつ</rt></ruby>くて、6<ruby>月<rt>がつ</rt></ruby>〜11<ruby>月<rt>がつ</rt></ruby>は<ruby>雨季<rt>うき</rt></ruby>、12<ruby>月<rt>がつ</rt></ruby>〜5<ruby>月<rt>がつ</rt></ruby>は<ruby>乾季<rt>かんき</rt></ruby>です」と<ruby>言<rt>い</rt></ruby>っています。' },
+        { id: '4.1',   tag: '4.1',   trans: true,  html: '<ruby>次<rt>つぎ</rt></ruby>に、マテウスはケンジくんをお<ruby>母<rt>かあ</rt></ruby>さんのレストランへ<ruby>連<rt>つ</rt></ruby>れて<ruby>行<rt>い</rt></ruby>きます。' },
+        { id: '5',     tag: '5',     trans: false, html: 'マテウスのお<ruby>母<rt>かあ</rt></ruby>さんは、レストランの<ruby>有名<rt>ゆうめい</rt></ruby>な<ruby>食<rt>た</rt></ruby>べ<ruby>物<rt>もの</rt></ruby>を<ruby>勧<rt>すす</rt></ruby>めてくれます。ギニアビサウの<ruby>有名<rt>ゆうめい</rt></ruby>な<ruby>食<rt>た</rt></ruby>べ<ruby>物<rt>もの</rt></ruby>は、<ruby>例<rt>たと</rt></ruby>えばカルド・デ・マンカラやカルド・デ・シャベウなどがあります。' },
+        { id: '5.1',   tag: '5.1',   trans: true,  html: 'それから、<ruby>二人<rt>ふたり</rt></ruby>は<ruby>船<rt>ふね</rt></ruby>に<ruby>乗<rt>の</rt></ruby>って、ビジャゴ<ruby>諸島<rt>しょとう</rt></ruby>へ<ruby>行<rt>い</rt></ruby>きます。' },
+        { id: '6',     tag: '6',     trans: false, html: 'ギニアビサウの<ruby>有名<rt>ゆうめい</rt></ruby>な<ruby>場所<rt>ばしょ</rt></ruby>は、<ruby>例<rt>たと</rt></ruby>えばビジャゴ<ruby>諸島<rt>しょとう</rt></ruby>やビサウ・ヴェーリョなどです。' },
+        { id: '6.1',   tag: '6.1',   trans: true,  html: '<ruby>最後<rt>さいご</rt></ruby>に、ギニアビサウについてコメントします。' },
+        { id: '7',     tag: '7',     trans: false, html: '<ruby>国<rt>くに</rt></ruby>の<ruby>整備<rt>せいび</rt></ruby>はあまり<ruby>良<rt>よ</rt></ruby>くないですが、<ruby>自然<rt>しぜん</rt></ruby>がたくさん<ruby>残<rt>のこ</rt></ruby>っているし、<ruby>観光地<rt>かんこうち</rt></ruby>としてもあまり<ruby>知<rt>し</rt></ruby>られていないから<ruby>人混<rt>ひとご</rt></ruby>みもないですよ。' }
+      ];
 
       let currentIndex = 0;
+      let currentCueId = '0';
+      let autoAdvanceOn = true;
+      let autoVoiceOn = true;
       let connectedHostId = null;
+
+      function buildCueSheet() {
+        cueSheetList.innerHTML = CUE_SCRIPT.map((c) => `
+          <button type="button" class="cue-item ${c.trans ? 'is-trans' : ''}" data-cue-id="${c.id}">
+            <span class="cue-tag">${c.trans ? '🎞 ' : ''}${c.tag}</span>
+            <span class="cue-text">${c.html}</span>
+          </button>
+        `).join('');
+
+        cueSheetList.querySelectorAll('.cue-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cid = btn.dataset.cueId;
+            highlightCue(cid);
+            ctrlSync.sendCommand('jumpCue', { cueId: cid });
+          });
+        });
+      }
+
+      function highlightCue(cueId) {
+        currentCueId = cueId || '0';
+        let activeEl = null;
+        cueSheetList.querySelectorAll('.cue-item').forEach((btn) => {
+          const isAct = btn.dataset.cueId === currentCueId;
+          btn.classList.toggle('active', isAct);
+          if (isAct) activeEl = btn;
+        });
+        scriptBadge.textContent = currentCueId === 'end' ? '🏁 Ending' : `Cue ${currentCueId}`;
+        if (activeEl) {
+          activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      function updateAutoTogglesUI(adv, voi) {
+        if (typeof adv === 'boolean') autoAdvanceOn = adv;
+        if (typeof voi === 'boolean') autoVoiceOn = voi;
+        autoAdvanceBtn.classList.toggle('on', autoAdvanceOn);
+        autoAdvanceBtn.classList.toggle('off', !autoAdvanceOn);
+        autoAdvanceState.textContent = autoAdvanceOn ? 'ON' : 'OFF';
+        autoVoiceBtn.classList.toggle('on', autoVoiceOn);
+        autoVoiceBtn.classList.toggle('off', !autoVoiceOn);
+        autoVoiceState.textContent = autoVoiceOn ? 'ON' : 'OFF';
+      }
+
+      buildCueSheet();
+      highlightCue('0');
 
       function updateHostModeUI(mode) {
         hostModePill.classList.remove('live', 'ending');
@@ -177,14 +261,6 @@
         if (index >= scenes.length) index = scenes.length - 1;
         currentIndex = index;
         const s = scenes[index];
-        scriptBadge.textContent = `${s.chapter} / 0${scenes.length} — ${s.locationTh}`;
-        scriptJa.innerHTML = s.scriptJa;
-        scriptTh.textContent = s.scriptTh;
-
-        const next = scenes[index + 1];
-        scriptNext.innerHTML = next
-          ? `ฉากถัดไป (${next.chapter}): ${next.scriptJa}`
-          : '🏁 ถึงฉากสุดท้ายแล้ว (จบการนำเสนอ)';
 
         // Render clickable Polaroid thumbnails for current scene
         polaroidCtrlGrid.innerHTML = (s.cards || []).map((c, ci) => `
@@ -269,6 +345,12 @@
           if (typeof state.sceneIndex === 'number') {
             renderScript(state.sceneIndex);
           }
+          if (state.cueId) {
+            highlightCue(state.cueId);
+          }
+          if (typeof state.autoAdvance === 'boolean' || typeof state.autoVoice === 'boolean') {
+            updateAutoTogglesUI(state.autoAdvance, state.autoVoice);
+          }
         },
         onTransportChange: (info) => {
           const channels = [];
@@ -299,9 +381,22 @@
         ctrlSync.sendCommand('prev');
       });
       document.getElementById('nextBtn').addEventListener('click', () => {
-        if (currentIndex < scenes.length - 1) renderScript(currentIndex + 1);
         ctrlSync.sendCommand('next');
       });
+      playVoiceMainBtn.addEventListener('click', () => ctrlSync.sendCommand('playVoice'));
+      autoAdvanceBtn.addEventListener('click', () => {
+        const nextVal = !autoAdvanceOn;
+        updateAutoTogglesUI(nextVal, autoVoiceOn);
+        ctrlSync.sendCommand('setAutoAdvance', { value: nextVal });
+      });
+      autoVoiceBtn.addEventListener('click', () => {
+        const nextVal = !autoVoiceOn;
+        updateAutoTogglesUI(autoAdvanceOn, nextVal);
+        ctrlSync.sendCommand('setAutoVoice', { value: nextVal });
+      });
+      pauseVideoCtrlBtn.addEventListener('click', () => ctrlSync.sendCommand('togglePauseVideo'));
+      replayTransCtrlBtn.addEventListener('click', () => ctrlSync.sendCommand('replayTransition'));
+      skipTransCtrlBtn.addEventListener('click', () => ctrlSync.sendCommand('skip'));
       document.getElementById('closePolaroidCtrlBtn').addEventListener('click', () => ctrlSync.sendCommand('closePolaroid'));
       document.getElementById('skipBtn').addEventListener('click', () => ctrlSync.sendCommand('skip'));
       document.getElementById('thaiBtn').addEventListener('click', () => ctrlSync.sendCommand('toggleThai'));

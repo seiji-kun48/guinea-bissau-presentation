@@ -1283,3 +1283,112 @@ rt {
   accent-color: #FCD116;
   cursor: pointer;
 }
+
+/* ==================== HIGHLIGHTED PRESENTER CUE SHEET (CONTROL) ==================== */
+.cue-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scroll-behavior: smooth;
+}
+.cue-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #a9a4c2;
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cue-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+.cue-item.active {
+  background: linear-gradient(135deg, rgba(252, 209, 22, 0.22), rgba(245, 166, 35, 0.12));
+  border-color: #FCD116;
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(252, 209, 22, 0.22);
+}
+.cue-item.is-trans {
+  border-left: 3px solid #63c2f7;
+}
+.cue-item.active.is-trans {
+  border-left: 4px solid #FCD116;
+}
+.cue-tag {
+  flex-shrink: 0;
+  min-width: 44px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #d6d2eb;
+  margin-top: 2px;
+}
+.cue-item.is-trans .cue-tag {
+  background: rgba(99, 194, 247, 0.18);
+  color: #8fd8ff;
+}
+.cue-item.active .cue-tag {
+  background: #FCD116;
+  color: #141122;
+}
+.cue-text {
+  font-size: 14.5px;
+  line-height: 1.9;
+  font-weight: 600;
+}
+.cue-item.active .cue-text {
+  font-weight: 800;
+  color: #fffdf5;
+}
+.ctrl-btn-voice {
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #009E49 0%, #0b7a46 100%);
+  box-shadow: 0 8px 20px rgba(0, 158, 73, 0.32);
+  margin-top: 8px;
+}
+.ctrl-toggle-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d5d1ea;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ctrl-toggle-pill.on {
+  border-color: rgba(121, 242, 192, 0.65);
+  background: rgba(0, 158, 73, 0.18);
+  color: #a6f7d6;
+}
+.ctrl-toggle-pill.off {
+  border-color: rgba(255, 130, 145, 0.55);
+  background: rgba(206, 17, 38, 0.16);
+  color: #ffb3bd;
+}

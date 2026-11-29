@@ -249,8 +249,48 @@
       const backStandbyBtn = document.getElementById('backStandbyBtn');
 
       let showMode = 'standby'; // 'standby' | 'live' | 'ending'
+      let activeCueId = '0';
+      let autoAdvance = true;
+      let autoVoice = true;
+      let currentVideoSrc = '';
       let controllerConnected = false;
       let audioUnlocked = false;
+
+      function cueIdForScene(sceneIdx) {
+        if (sceneIdx === 2) return '2.1-3';
+        return String(sceneIdx + 1);
+      }
+
+      function cueIdForVideo(src) {
+        if (!src) return activeCueId;
+        if (src.includes('intro_story')) return '0.1';
+        if (src.includes('trans_01')) return '1.1';
+        if (src.includes('trans_02')) return '2.1-3';
+        if (src.includes('trans_03')) return '3.1';
+        if (src.includes('trans_04')) return '4.1';
+        if (src.includes('trans_05')) return '5.1';
+        if (src.includes('trans_06')) return '6.1';
+        if (src.includes('outro_story')) return 'end';
+        return activeCueId;
+      }
+
+      function pushHostState(extra = {}) {
+        const s = scenes[idx] || {};
+        hostSync.updateState({
+          mode: showMode,
+          sceneIndex: idx,
+          totalScenes: scenes.length,
+          sceneTitle: `${s.chapter || ''}: ${s.locationPlain || ''}`,
+          cueId: activeCueId,
+          isPlayingVideo,
+          videoPaused: chibiVideo.paused,
+          autoAdvance,
+          autoVoice,
+          showThai,
+          showQr,
+          ...extra
+        });
+      }
 
       function unlockAudio() {
         if (audioUnlocked) return;
@@ -430,6 +470,7 @@
         const cb = pendingVideoCallback;
         pendingVideoCallback = null;
         if (runCallback && typeof cb === 'function') cb();
+        else pushHostState();
       }
 
       function playChibiVideo(src, onDone) {
@@ -440,6 +481,8 @@
         closePolaroid();
         stopAudio();
         isPlayingVideo = true;
+        currentVideoSrc = src;
+        activeCueId = cueIdForVideo(src);
         pendingVideoCallback = onDone || null;
         // Keep muted so Chrome NEVER blocks Intro/Transition/Outro playback even when triggered remotely!
         chibiVideo.muted = true;
@@ -459,14 +502,22 @@
             audioUnlockBanner.classList.remove('hidden');
           });
         }
-        const tryPlay = () => chibiVideo.play().catch(() => {
+        const tryPlay = () => chibiVideo.play().then(() => pushHostState()).catch(() => {
           chibiVideo.muted = true;
-          chibiVideo.play().catch(() => closeVideoOverlay(true));
+          chibiVideo.play().then(() => pushHostState()).catch(() => closeVideoOverlay(true));
         });
         tryPlay();
       }
 
-      chibiVideo.addEventListener('ended', () => closeVideoOverlay(true));
+      chibiVideo.addEventListener('ended', () => {
+        stopVideoBgm();
+        if (autoAdvance) {
+          closeVideoOverlay(true);
+        } else {
+          // Hold on final transition frame until presenter taps Next on Control!
+          pushHostState({ videoPaused: true });
+        }
+      });
       videoOverlay.addEventListener('click', () => closeVideoOverlay(true));
 
       function openPolaroid(cardIndex) {
@@ -600,16 +651,13 @@
         dialogueTh.textContent = s.dialogueTh;
         dialogueTh.classList.toggle('hidden', !showThai);
         sceneNumMini.textContent = `${idx + 1}/${scenes.length}`;
-        playSceneAudio(s.audio);
-
-        hostSync.updateState({
-          mode: showMode,
-          sceneIndex: idx,
-          totalScenes: scenes.length,
-          sceneTitle: `${s.chapter}: ${s.locationPlain || ''}`,
-          showThai,
-          showQr
-        });
+        activeCueId = cueIdForScene(idx);
+        if (autoVoice) {
+          playSceneAudio(s.audio);
+        } else {
+          stopAudio();
+        }
+        pushHostState();
       }
 
       function markControllerConnected() {
@@ -621,22 +669,63 @@
 
       function showStandbyScreen() {
         showMode = 'standby';
+        activeCueId = '0';
         closePolaroid();
         closeVideoOverlay(false);
         stopAudio();
         endingOverlay.classList.add('hidden');
         standbyOverlay.classList.remove('hidden');
-        hostSync.updateState({ mode: showMode, sceneIndex: idx });
+        pushHostState();
       }
 
       function showEndingScreen() {
         showMode = 'ending';
+        activeCueId = 'end';
         closePolaroid();
         closeVideoOverlay(false);
         stopAudio();
         standbyOverlay.classList.add('hidden');
         endingOverlay.classList.remove('hidden');
-        hostSync.updateState({ mode: showMode, sceneIndex: idx });
+        pushHostState();
+      }
+
+      function jumpToCue(cueId) {
+        if (cueId === '0') {
+          showStandbyScreen();
+          return;
+        }
+        if (cueId === 'end') {
+          showEndingScreen();
+          return;
+        }
+        showMode = 'live';
+        standbyOverlay.classList.add('hidden');
+        endingOverlay.classList.add('hidden');
+        const transMap = {
+          '0.1': { video: vnMedia.introVideo, nextIdx: 0 },
+          '1.1': { video: scenes[0]?.transitionAfter, nextIdx: 1 },
+          '3.1': { video: scenes[2]?.transitionAfter, nextIdx: 3 },
+          '4.1': { video: scenes[3]?.transitionAfter, nextIdx: 4 },
+          '5.1': { video: scenes[4]?.transitionAfter, nextIdx: 5 },
+          '6.1': { video: scenes[5]?.transitionAfter, nextIdx: 6 }
+        };
+        if (transMap[cueId]) {
+          playChibiVideo(transMap[cueId].video, () => renderScene(transMap[cueId].nextIdx));
+          return;
+        }
+        if (cueId === '2.1-3') {
+          if (motionCutEnabled && scenes[1]?.transitionAfter) {
+            playChibiVideo(scenes[1].transitionAfter, () => renderScene(2));
+          } else {
+            renderScene(2);
+          }
+          return;
+        }
+        const n = parseInt(cueId, 10);
+        if (!Number.isNaN(n) && n >= 1 && n <= scenes.length) {
+          closeVideoOverlay(false);
+          renderScene(n - 1);
+        }
       }
 
       function startShow() {
@@ -718,13 +807,45 @@
           if (!cmd || !cmd.type) return;
           markControllerConnected();
           if (cmd.type === 'controllerHello') {
-            hostSync.updateState({ mode: showMode, sceneIndex: idx });
+            pushHostState();
           } else if (cmd.type === 'startShow') {
             startShow();
           } else if (cmd.type === 'showStandby') {
             showStandbyScreen();
           } else if (cmd.type === 'showEnding') {
             showEndingScreen();
+          } else if (cmd.type === 'jumpCue') {
+            jumpToCue(String(cmd.payload?.cueId ?? '0'));
+          } else if (cmd.type === 'setAutoAdvance') {
+            autoAdvance = typeof cmd.payload?.value === 'boolean' ? cmd.payload.value : !autoAdvance;
+            pushHostState();
+          } else if (cmd.type === 'setAutoVoice') {
+            autoVoice = typeof cmd.payload?.value === 'boolean' ? cmd.payload.value : !autoVoice;
+            pushHostState();
+          } else if (cmd.type === 'playVoice') {
+            if (showMode === 'live' && scenes[idx]?.audio) {
+              audioEnabled = true;
+              toggleAudioBtn.textContent = '🔊 Audio ON';
+              playSceneAudio(scenes[idx].audio);
+            }
+          } else if (cmd.type === 'togglePauseVideo') {
+            if (isPlayingVideo) {
+              if (chibiVideo.paused) {
+                chibiVideo.play().catch(() => {});
+                if (audioEnabled) videoBgm.play().catch(() => {});
+              } else {
+                chibiVideo.pause();
+                stopVideoBgm();
+              }
+              pushHostState();
+            }
+          } else if (cmd.type === 'replayTransition') {
+            if (isPlayingVideo && currentVideoSrc) {
+              chibiVideo.currentTime = 0;
+              chibiVideo.play().catch(() => {});
+              if (audioEnabled) videoBgm.play().catch(() => {});
+              pushHostState();
+            }
           } else if (cmd.type === 'next') {
             advanceScene();
           } else if (cmd.type === 'prev') {
