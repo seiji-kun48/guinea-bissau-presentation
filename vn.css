@@ -1535,3 +1535,120 @@ body.mirror-mode .vn-stage {
   border-radius: 0 !important;
   border: none !important;
 }
+
+/* ==================== CONTROLLER HAMBURGER MENU & TAB VIEWS ==================== */
+.ctrl-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ctrl-menu-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(252, 209, 22, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffe27a;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ctrl-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(7, 6, 14, 0.72);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+.ctrl-drawer-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+}
+.ctrl-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(290px, 82vw);
+  z-index: 95;
+  background: linear-gradient(180deg, #1b172e 0%, #0f0d1b 100%);
+  border-right: 1.5px solid rgba(252, 209, 22, 0.35);
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform: translateX(-105%);
+  transition: transform 0.24s ease;
+  box-shadow: 16px 0 40px rgba(0, 0, 0, 0.65);
+}
+.ctrl-drawer.open {
+  transform: translateX(0);
+}
+.ctrl-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 4px;
+}
+.ctrl-drawer-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffe27a;
+}
+.ctrl-drawer-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+.ctrl-nav-item {
+  width: 100%;
+  text-align: left;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #dedaf2;
+  border-radius: 13px;
+  padding: 13px 14px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: all 0.18s ease;
+}
+.ctrl-nav-item small {
+  font-size: 11.5px;
+  color: #9e99b8;
+  font-weight: 500;
+}
+.ctrl-nav-item.active {
+  background: linear-gradient(135deg, rgba(252, 209, 22, 0.22), rgba(245, 166, 35, 0.1));
+  border-color: #FCD116;
+  color: #fffdf5;
+}
+.ctrl-nav-item.active small {
+  color: #ffe394;
+}
+.ctrl-tab-pane {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+}
+.ctrl-tab-pane.active {
+  display: flex;
+}

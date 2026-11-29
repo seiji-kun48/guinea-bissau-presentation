@@ -11,15 +11,41 @@
   <link rel="stylesheet" href="vn.css" />
 </head>
 <body class="ctrl-body">
+  <!-- Hamburger Navigation Drawer -->
+  <div class="ctrl-drawer-backdrop" id="drawerBackdrop"></div>
+  <nav class="ctrl-drawer" id="ctrlDrawer" aria-label="เมนูควบคุม">
+    <div class="ctrl-drawer-head">
+      <div class="ctrl-drawer-title">☰ เมนูรีโมต (Control)</div>
+      <button type="button" class="ctrl-drawer-close" id="drawerCloseBtn" title="ปิดเมนู">✕</button>
+    </div>
+    <button type="button" class="ctrl-nav-item" data-tab="connect">
+      <span>🔌 เชื่อมต่อ &amp; สถานะ</span>
+      <small>ค้นหาโฮส, สถานะหน้าจอ, เริ่ม/จบการนำเสนอ</small>
+    </button>
+    <button type="button" class="ctrl-nav-item active" data-tab="present">
+      <span>🎤 นำเสนอ (โพย &amp; คุมสไลด์)</span>
+      <small>โพยบทพูดไฮไลต์, ปุ่มเดินบท/เสียง/คั่นฉาก, โพลารอยด์</small>
+    </button>
+    <button type="button" class="ctrl-nav-item" data-tab="settings">
+      <span>⚙️ การตั้งค่าอื่นๆ</span>
+      <small>เสียง, วิดีโอ, รีแอคชั่น, คำแปลไทย, QR, เต็มจอ</small>
+    </button>
+  </nav>
+
   <div class="ctrl-app">
     <header class="ctrl-header">
-      <div>
-        <div class="ctrl-title">📱 VN Remote Controller</div>
-        <div style="font-size:11px; color:#b6b2cc;" id="transportLabel">กำลังเชื่อมต่อระบบค้นหาโฮส...</div>
+      <div class="ctrl-header-left">
+        <button type="button" class="ctrl-menu-btn" id="drawerOpenBtn" title="เปิดเมนู">☰</button>
+        <div>
+          <div class="ctrl-title" id="ctrlPageTitle">🎤 นำเสนอ &amp; โพยบทพูด</div>
+          <div style="font-size:11px; color:#b6b2cc;" id="transportLabel">กำลังเชื่อมต่อระบบค้นหาโฮส...</div>
+        </div>
       </div>
       <div class="ctrl-status" id="connStatus">ยังไม่เชื่อมต่อ</div>
     </header>
 
+    <!-- TAB 1: เชื่อมต่อ & สถานะ -->
+    <div class="ctrl-tab-pane" id="tabConnect" data-pane="connect">
     <!-- Active Host Discovery -->
     <section class="ctrl-card">
       <div class="ctrl-card-head">
@@ -43,6 +69,10 @@
         <button class="ctrl-tool-btn" id="endingCtrlBtn">🏁 แสดงหน้าจบ (Q&amp;A)</button>
       </div>
     </section>
+    </div>
+
+    <!-- TAB 2: นำเสนอ (โพย & คุมสไลด์) -->
+    <div class="ctrl-tab-pane active" id="tabPresent" data-pane="present">
 
     <!-- Highlighted Full Presenter Script Cue Sheet (0 -> 0.1 -> ... -> 7) -->
     <section class="ctrl-card script-card">
@@ -87,7 +117,10 @@
       </div>
       <div class="ctrl-polaroid-grid" id="polaroidCtrlGrid"></div>
     </section>
+    </div>
 
+    <!-- TAB 3: การตั้งค่าอื่นๆ -->
+    <div class="ctrl-tab-pane" id="tabSettings" data-pane="settings">
     <!-- Fine-Grained Audio & Video Controls -->
     <section class="ctrl-card">
       <div class="ctrl-card-head">
@@ -126,6 +159,7 @@
         <button class="ctrl-tool-btn" id="fsBtn">⛶ เต็มจอ Host</button>
       </div>
     </section>
+    </div>
   </div>
 
   <script src="vn-data.js"></script>
@@ -416,10 +450,49 @@
       });
 
       const urlHost = new URLSearchParams(location.search).get('host');
+      const ctrlDrawer = document.getElementById('ctrlDrawer');
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+      const ctrlPageTitle = document.getElementById('ctrlPageTitle');
+      const TAB_TITLES = {
+        connect: '🔌 เชื่อมต่อ & สถานะ',
+        present: '🎤 นำเสนอ & โพยบทพูด',
+        settings: '⚙️ การตั้งค่าอื่นๆ'
+      };
+
+      function openDrawer() {
+        ctrlDrawer.classList.add('open');
+        drawerBackdrop.classList.add('open');
+      }
+      function closeDrawer() {
+        ctrlDrawer.classList.remove('open');
+        drawerBackdrop.classList.remove('open');
+      }
+      function switchTab(tabId) {
+        document.querySelectorAll('.ctrl-tab-pane').forEach((p) => {
+          p.classList.toggle('active', p.dataset.pane === tabId);
+        });
+        document.querySelectorAll('.ctrl-nav-item').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tab === tabId);
+        });
+        ctrlPageTitle.textContent = TAB_TITLES[tabId] || TAB_TITLES.present;
+        closeDrawer();
+      }
+
+      document.getElementById('drawerOpenBtn').addEventListener('click', openDrawer);
+      document.getElementById('drawerCloseBtn').addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+      document.querySelectorAll('.ctrl-nav-item').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      startShowCtrlBtn.addEventListener('click', () => switchTab('present'));
+
       if (urlHost) {
         connectedHostId = urlHost;
         connStatus.textContent = `● เชื่อมกับ ${urlHost}`;
         connStatus.classList.add('connected');
+        switchTab('present');
+      } else {
+        switchTab('connect');
       }
 
       renderScript(0);
