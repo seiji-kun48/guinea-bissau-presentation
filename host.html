@@ -914,38 +914,66 @@
         hostSync.updateState({ showQr });
       }
 
+      function showFsToast(msg, ms = 2500) {
+        if (fsPromptTimer) clearTimeout(fsPromptTimer);
+        fsPromptBanner.textContent = msg;
+        fsPromptBanner.style.display = 'inline-block';
+        fsPromptBanner.classList.remove('hidden');
+        fsPromptTimer = setTimeout(() => {
+          fsPromptBanner.classList.add('hidden');
+          fsPromptBanner.style.display = 'none';
+        }, ms);
+      }
+
+      function hideFsToast() {
+        if (fsPromptTimer) clearTimeout(fsPromptTimer);
+        fsPromptBanner.classList.add('hidden');
+        fsPromptBanner.style.display = 'none';
+      }
+
       function toggleFullscreen() {
         if (document.fullscreenElement) {
           document.body.classList.remove('pseudo-fullscreen');
-          fsPromptBanner.classList.add('hidden');
+          hideFsToast();
           document.exitFullscreen?.().catch(() => {});
+          return;
+        }
+        if (document.body.classList.contains('pseudo-fullscreen')) {
+          document.body.classList.remove('pseudo-fullscreen');
+          hideFsToast();
           return;
         }
         const req = document.documentElement.requestFullscreen?.();
         if (req && typeof req.then === 'function') {
           req.then(() => {
             document.body.classList.remove('pseudo-fullscreen');
-            fsPromptBanner.classList.add('hidden');
+            showFsToast('⛶ เต็มจอแล้ว — กด Esc หรือ F เพื่อออกจากเต็มจอ', 2500);
           }).catch(() => {
             // Remote trigger blocked by Chrome user-gesture rule -> expand stage to 100vw x 100vh!
-            const expanded = document.body.classList.toggle('pseudo-fullscreen');
-            if (fsPromptTimer) clearTimeout(fsPromptTimer);
-            if (expanded) {
-              fsPromptBanner.classList.remove('hidden');
-              fsPromptTimer = setTimeout(() => fsPromptBanner.classList.add('hidden'), 4500);
-            } else {
-              fsPromptBanner.classList.add('hidden');
-            }
+            document.body.classList.add('pseudo-fullscreen');
+            showFsToast('⛶ เต็มหน้าต่างแล้ว — กด Esc หรือ F เพื่อออก (คลิกเพื่อเต็มจอเต็มระบบ)', 2800);
           });
         } else {
-          document.body.classList.toggle('pseudo-fullscreen');
+          document.body.classList.add('pseudo-fullscreen');
+          showFsToast('⛶ เต็มหน้าต่างแล้ว — กด Esc หรือ F เพื่อออก', 2500);
         }
       }
 
+      document.addEventListener('fullscreenchange', () => {
+        if (document.fullscreenElement) {
+          document.body.classList.remove('pseudo-fullscreen');
+          showFsToast('⛶ เต็มจอแล้ว — กด Esc หรือ F เพื่อออกจากเต็มจอ', 2500);
+        } else {
+          hideFsToast();
+        }
+      });
+
       fsPromptBanner.addEventListener('click', () => {
-        fsPromptBanner.classList.add('hidden');
+        hideFsToast();
         document.body.classList.remove('pseudo-fullscreen');
-        document.documentElement.requestFullscreen?.().catch(() => {});
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
       });
 
       const hostSync = new window.VNHostSync({
@@ -1130,6 +1158,10 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closePolaroid();
+          if (document.body.classList.contains('pseudo-fullscreen')) {
+            document.body.classList.remove('pseudo-fullscreen');
+            hideFsToast();
+          }
         } else if (e.key === 'Enter' && showMode === 'standby') {
           e.preventDefault();
           startShow();
