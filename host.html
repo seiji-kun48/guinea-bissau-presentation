@@ -254,6 +254,8 @@
       const restartShowBtn = document.getElementById('restartShowBtn');
       const backStandbyBtn = document.getElementById('backStandbyBtn');
 
+      const isMirrorMode = new URLSearchParams(location.search).get('mirror') === '1';
+      let openPolaroidIndex = -1;
       let showMode = 'standby'; // 'standby' | 'live' | 'ending'
       let activeCueId = '0';
       let autoAdvance = true;
@@ -263,6 +265,14 @@
       let fsPromptTimer = null;
       let controllerConnected = false;
       let audioUnlocked = false;
+
+      if (isMirrorMode) {
+        document.body.classList.add('mirror-mode');
+        audioEnabled = false;
+        sceneAudio.muted = true;
+        videoBgm.muted = true;
+        sfxNext.muted = true;
+      }
 
       function cueIdForScene(sceneIdx) {
         if (sceneIdx === 2) return '2.1-3';
@@ -283,6 +293,7 @@
       }
 
       function pushHostState(extra = {}) {
+        if (isMirrorMode) return;
         const s = scenes[idx] || {};
         hostSync.updateState({
           mode: showMode,
@@ -291,7 +302,9 @@
           sceneTitle: `${s.chapter || ''}: ${s.locationPlain || ''}`,
           cueId: activeCueId,
           isPlayingVideo,
+          videoSrc: currentVideoSrc,
           videoPaused: chibiVideo.paused,
+          openPolaroidIndex,
           autoAdvance,
           autoVoice,
           showThai,
@@ -545,16 +558,21 @@
         const s = scenes[idx];
         const card = (s && s.cards && s.cards[cardIndex]) ? s.cards[cardIndex] : null;
         if (!card) return;
+        openPolaroidIndex = cardIndex;
         polaroidModalImg.src = card.img;
         polaroidModalImg.alt = card.labelPlain || '';
         polaroidModalJa.innerHTML = card.labelJa;
         polaroidModalTh.textContent = card.labelTh || '';
         polaroidModalTh.classList.toggle('hidden', !showThai);
         polaroidModal.classList.remove('hidden');
+        pushHostState();
       }
 
       function closePolaroid() {
+        const wasOpen = !polaroidModal.classList.contains('hidden');
+        openPolaroidIndex = -1;
         polaroidModal.classList.add('hidden');
+        if (wasOpen) pushHostState();
       }
 
       closePolaroidBtn.addEventListener('click', (e) => {
@@ -1056,14 +1074,57 @@
         }
       });
 
-      hostSync.start().then((controlUrl) => {
-        qrHostId.textContent = `ID: ${hostSync.hostId}`;
-        standbyRoomId.textContent = `ID: ${hostSync.hostId}`;
-        qrUrlText.textContent = controlUrl;
-        standbyUrlText.textContent = controlUrl;
-        renderQr(controlUrl);
+      if (isMirrorMode) {
         showStandbyScreen();
-      });
+        window.addEventListener('message', (ev) => {
+          const msg = ev.data;
+          if (!msg || msg.type !== 'mirrorState' || !msg.state) return;
+          const st = msg.state;
+          if (typeof st.showThai === 'boolean') showThai = st.showThai;
+          if (typeof st.showQr === 'boolean') {
+            showQr = st.showQr;
+            hostQrCard.classList.toggle('hidden', !showQr);
+          }
+          if (st.mode === 'standby') {
+            showStandbyScreen();
+            return;
+          }
+          if (st.mode === 'ending') {
+            showEndingScreen();
+            return;
+          }
+          showMode = 'live';
+          standbyOverlay.classList.add('hidden');
+          endingOverlay.classList.add('hidden');
+          if (st.isPlayingVideo && st.videoSrc) {
+            if (!isPlayingVideo || currentVideoSrc !== st.videoSrc) {
+              playChibiVideo(st.videoSrc, null);
+            }
+            if (st.videoPaused && !chibiVideo.paused) chibiVideo.pause();
+            else if (!st.videoPaused && chibiVideo.paused) chibiVideo.play().catch(() => {});
+          } else {
+            if (isPlayingVideo) closeVideoOverlay(false);
+            if (typeof st.sceneIndex === 'number') {
+              renderScene(st.sceneIndex);
+              finishTyping();
+            }
+            if (typeof st.openPolaroidIndex === 'number' && st.openPolaroidIndex >= 0) {
+              openPolaroid(st.openPolaroidIndex);
+            } else {
+              closePolaroid();
+            }
+          }
+        });
+      } else {
+        hostSync.start().then((controlUrl) => {
+          qrHostId.textContent = `ID: ${hostSync.hostId}`;
+          standbyRoomId.textContent = `ID: ${hostSync.hostId}`;
+          qrUrlText.textContent = controlUrl;
+          standbyUrlText.textContent = controlUrl;
+          renderQr(controlUrl);
+          showStandbyScreen();
+        });
+      }
     })();
   </script>
 </body>

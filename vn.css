@@ -1504,3 +1504,34 @@ body.pseudo-fullscreen .vn-stage {
   font-size: 10px;
   font-weight: 800;
 }
+
+/* ==================== REAL HOST.HTML LIVE IFRAME MIRROR IN TOUCHPAD ==================== */
+.touchpad-mirror-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #09080f;
+}
+.touchpad-mirror-iframe {
+  width: 1280px;
+  height: 720px;
+  border: none;
+  transform-origin: top left;
+  pointer-events: none;
+  display: block;
+}
+body.mirror-mode {
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  background: #09080f !important;
+}
+body.mirror-mode .vn-stage {
+  width: 1280px !important;
+  height: 720px !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
