@@ -96,6 +96,11 @@
         🔇 เบราว์เซอร์บล็อกเสียงอัตโนมัติ — คลิกตรงนี้ 1 ครั้งเพื่อเปิดเสียงพากย์
       </button>
 
+      <!-- Fullscreen Prompt Banner (shown briefly if Chrome blocks remote OS fullscreen) -->
+      <button type="button" id="fsPromptBanner" class="hidden" style="position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:76;border:1.5px solid #79f2c0;background:rgba(14,22,28,0.94);color:#9bf7d1;font-family:inherit;font-size:13.5px;font-weight:800;padding:8px 18px;border-radius:999px;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.55);">
+        ⛶ ขยายเต็มหน้าต่างแล้ว — คลิกตรงนี้หรือกด F เพื่อเต็มจอเต็มระบบ
+      </button>
+
       <!-- Standby / Ready Screen (Waiting for Controller + Start Button) -->
       <div class="vn-stage-screen" id="standbyOverlay">
         <div class="stage-kicker">🇬🇼 GUINEA-BISSAU TRAVEL LOG • プレゼンテーション</div>
@@ -241,6 +246,7 @@
       const standbyAudioPill = document.getElementById('standbyAudioPill');
       const standbyAudioText = document.getElementById('standbyAudioText');
       const audioUnlockBanner = document.getElementById('audioUnlockBanner');
+      const fsPromptBanner = document.getElementById('fsPromptBanner');
       const remoteCursor = document.getElementById('remoteCursor');
       const vnStageEl = document.getElementById('vnStage');
       const startShowBtn = document.getElementById('startShowBtn');
@@ -253,6 +259,8 @@
       let autoAdvance = true;
       let autoVoice = true;
       let currentVideoSrc = '';
+      let videoHoldTriggered = false;
+      let fsPromptTimer = null;
       let controllerConnected = false;
       let audioUnlocked = false;
 
@@ -482,6 +490,7 @@
         stopAudio();
         isPlayingVideo = true;
         currentVideoSrc = src;
+        videoHoldTriggered = false;
         activeCueId = cueIdForVideo(src);
         pendingVideoCallback = onDone || null;
         // Keep muted so Chrome NEVER blocks Intro/Transition/Outro playback even when triggered remotely!
@@ -508,6 +517,18 @@
         });
         tryPlay();
       }
+
+      chibiVideo.addEventListener('timeupdate', () => {
+        if (!autoAdvance && isPlayingVideo && !videoHoldTriggered && !chibiVideo.paused) {
+          if (Number.isFinite(chibiVideo.duration) && chibiVideo.duration > 1.2 && chibiVideo.currentTime >= chibiVideo.duration - 0.55) {
+            // Pause right on the bright Chapter Title Card text BEFORE the final fade-out!
+            videoHoldTriggered = true;
+            chibiVideo.pause();
+            stopVideoBgm();
+            pushHostState({ videoPaused: true });
+          }
+        }
+      });
 
       chibiVideo.addEventListener('ended', () => {
         stopVideoBgm();
@@ -795,12 +816,38 @@
       }
 
       function toggleFullscreen() {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen?.().catch(() => {});
-        } else {
+        if (document.fullscreenElement) {
+          document.body.classList.remove('pseudo-fullscreen');
+          fsPromptBanner.classList.add('hidden');
           document.exitFullscreen?.().catch(() => {});
+          return;
+        }
+        const req = document.documentElement.requestFullscreen?.();
+        if (req && typeof req.then === 'function') {
+          req.then(() => {
+            document.body.classList.remove('pseudo-fullscreen');
+            fsPromptBanner.classList.add('hidden');
+          }).catch(() => {
+            // Remote trigger blocked by Chrome user-gesture rule -> expand stage to 100vw x 100vh!
+            const expanded = document.body.classList.toggle('pseudo-fullscreen');
+            if (fsPromptTimer) clearTimeout(fsPromptTimer);
+            if (expanded) {
+              fsPromptBanner.classList.remove('hidden');
+              fsPromptTimer = setTimeout(() => fsPromptBanner.classList.add('hidden'), 4500);
+            } else {
+              fsPromptBanner.classList.add('hidden');
+            }
+          });
+        } else {
+          document.body.classList.toggle('pseudo-fullscreen');
         }
       }
+
+      fsPromptBanner.addEventListener('click', () => {
+        fsPromptBanner.classList.add('hidden');
+        document.body.classList.remove('pseudo-fullscreen');
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      });
 
       const hostSync = new window.VNHostSync({
         onCommand: (cmd) => {
@@ -841,6 +888,7 @@
             }
           } else if (cmd.type === 'replayTransition') {
             if (isPlayingVideo && currentVideoSrc) {
+              videoHoldTriggered = false;
               chibiVideo.currentTime = 0;
               chibiVideo.play().catch(() => {});
               if (audioEnabled) videoBgm.play().catch(() => {});

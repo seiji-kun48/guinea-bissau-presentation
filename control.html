@@ -95,9 +95,9 @@
         <button class="btn-scan" id="hideCursorBtn">🙈 ซ่อนจุดชี้</button>
       </div>
       <div class="touchpad-surface" id="touchpadSurface">
-        <div class="touchpad-hint">
-          <span>🔴 ลากนิ้วเพื่อชี้เลเซอร์บนจอ Host</span>
-          <span>👆 แตะ 1 ครั้งเพื่อคลิกปุ่ม/โพลารอยด์ตำแหน่งนั้น</span>
+        <div class="touchpad-preview" id="touchpadPreview"></div>
+        <div class="touchpad-hint" style="opacity:0.45;">
+          <span>🔴 ลากชี้เลเซอร์ • 👆 แตะเพื่อคลิกตรงจุดนั้น</span>
         </div>
         <div class="touchpad-dot" id="touchpadDot"></div>
       </div>
@@ -190,10 +190,61 @@
       ];
 
       let currentIndex = 0;
+      let currentMode = 'standby';
       let currentCueId = '0';
+      let currentIsPlayingVideo = false;
       let autoAdvanceOn = true;
       let autoVoiceOn = true;
       let connectedHostId = null;
+      const touchpadPreview = document.getElementById('touchpadPreview');
+
+      function renderTouchpadPreview() {
+        if (!touchpadPreview) return;
+        if (currentMode === 'standby') {
+          touchpadPreview.style.backgroundImage = 'none';
+          touchpadPreview.innerHTML = `
+            <div class="tp-center-card">
+              <div>🇬🇼 หน้าเตรียมพร้อม (Standby)</div>
+              <div class="tp-center-btn">▶ เริ่มนำเสนอ (Start)</div>
+            </div>
+          `;
+          return;
+        }
+        if (currentMode === 'ending') {
+          touchpadPreview.style.backgroundImage = 'none';
+          touchpadPreview.innerHTML = `
+            <div class="tp-center-card">
+              <div>🏁 OBRIGADO! ご清聴ありがとうございました！</div>
+              <div class="tp-center-btn">🔄 เริ่มใหม่ / ⏸ Standby</div>
+            </div>
+          `;
+          return;
+        }
+        if (currentIsPlayingVideo) {
+          touchpadPreview.style.backgroundImage = 'none';
+          touchpadPreview.innerHTML = `
+            <div class="tp-center-card">
+              <div>🎞️ กำลังเล่นคลิปคั่นฉาก (Cue ${currentCueId})</div>
+              <div class="tp-center-btn">แตะเพื่อข้าม / ไปฉากถัดไป ⏭</div>
+            </div>
+          `;
+          return;
+        }
+        const s = scenes[currentIndex];
+        if (!s) return;
+        touchpadPreview.style.backgroundImage = `url('${s.bg}')`;
+        const pols = (s.cards || []).map((c) => `
+          <div class="tp-polaroid-mini"><img src="${c.img}" alt="" /></div>
+        `).join('');
+        const lImg = s.leftSprite ? `<img src="${s.leftSprite.bust}" alt="" />` : '<span></span>';
+        const rImg = s.rightSprite ? `<img src="${s.rightSprite.bust}" alt="" />` : '<span></span>';
+        touchpadPreview.innerHTML = `
+          <div class="tp-overlay-dim"></div>
+          <div class="tp-polaroids">${pols}</div>
+          <div class="tp-chars">${lImg}${rImg}</div>
+          <div class="tp-dialogue-bar">${s.chapter} • ${s.locationTh}</div>
+        `;
+      }
 
       function buildCueSheet() {
         cueSheetList.innerHTML = CUE_SCRIPT.map((c) => `
@@ -222,7 +273,9 @@
         });
         scriptBadge.textContent = currentCueId === 'end' ? '🏁 Ending' : `Cue ${currentCueId}`;
         if (activeEl) {
-          activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          // Keep active cue near the TOP so upcoming next 2-3 cues are always visible ahead!
+          const targetTop = Math.max(0, activeEl.offsetTop - cueSheetList.offsetTop - 12);
+          cueSheetList.scrollTo({ top: targetTop, behavior: 'smooth' });
         }
       }
 
@@ -241,6 +294,7 @@
       highlightCue('0');
 
       function updateHostModeUI(mode) {
+        currentMode = mode || 'standby';
         hostModePill.classList.remove('live', 'ending');
         if (mode === 'live') {
           hostModePill.textContent = '🟢 กำลังนำเสนอ (Live)';
@@ -254,6 +308,7 @@
           hostModePill.textContent = '⏳ หน้าเตรียมพร้อม (Standby)';
           startShowCtrlBtn.textContent = '▶ เริ่มนำเสนอ (Start Show)';
         }
+        renderTouchpadPreview();
       }
 
       function renderScript(index) {
@@ -339,6 +394,9 @@
           }
         },
         onStateUpdate: (state) => {
+          if (typeof state.isPlayingVideo === 'boolean') {
+            currentIsPlayingVideo = state.isPlayingVideo;
+          }
           if (state.mode) {
             updateHostModeUI(state.mode);
           }
@@ -351,6 +409,7 @@
           if (typeof state.autoAdvance === 'boolean' || typeof state.autoVoice === 'boolean') {
             updateAutoTogglesUI(state.autoAdvance, state.autoVoice);
           }
+          renderTouchpadPreview();
         },
         onTransportChange: (info) => {
           const channels = [];
@@ -365,6 +424,7 @@
       document.getElementById('scanBtn').addEventListener('click', () => ctrlSync.scanHosts());
       startShowCtrlBtn.addEventListener('click', () => {
         renderScript(0);
+      renderTouchpadPreview();
         updateHostModeUI('live');
         ctrlSync.sendCommand('startShow');
       });
@@ -526,6 +586,7 @@
       }
 
       renderScript(0);
+      renderTouchpadPreview();
       ctrlSync.start().then(() => {
         if (urlHost) {
           ctrlSync.connectToHost(urlHost);

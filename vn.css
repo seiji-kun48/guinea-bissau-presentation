@@ -1392,3 +1392,115 @@ rt {
   background: rgba(206, 17, 38, 0.16);
   color: #ffb3bd;
 }
+
+/* ==================== PSEUDO-FULLSCREEN FALLBACK (REMOTE TRIGGER) ==================== */
+body.pseudo-fullscreen {
+  padding: 0 !important;
+  background: #000 !important;
+}
+body.pseudo-fullscreen .vn-stage {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+#fsPromptBanner.hidden {
+  display: none !important;
+}
+
+/* ==================== LIVE MINI-STAGE MIRROR INSIDE TOUCHPAD ==================== */
+.touchpad-preview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.72;
+  overflow: hidden;
+}
+.tp-overlay-dim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 8, 20, 0.35), rgba(10, 8, 20, 0.55));
+}
+.tp-polaroids {
+  position: absolute;
+  top: 16%;
+  left: 8%;
+  right: 8%;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.tp-polaroid-mini {
+  width: 24%;
+  aspect-ratio: 4 / 3;
+  background: #fff;
+  padding: 2px 2px 5px;
+  border-radius: 2px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.tp-polaroid-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tp-chars {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 20%;
+  height: 44%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.tp-chars img {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  opacity: 0.9;
+}
+.tp-dialogue-bar {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 4%;
+  height: 18%;
+  border-radius: 5px;
+  background: rgba(16, 13, 28, 0.88);
+  border: 1px solid rgba(252, 209, 22, 0.5);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  font-size: 8.5px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-center-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(29, 25, 48, 0.92), rgba(9, 8, 15, 0.96));
+  color: #ffe27a;
+  font-size: 11px;
+  font-weight: 800;
+  gap: 6px;
+}
+.tp-center-btn {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #FCD116;
+  color: #141122;
+  font-size: 10px;
+  font-weight: 800;
+}
