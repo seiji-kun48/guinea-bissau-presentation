@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ギニアビサウ VN — Host (Presentation Screen)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="vn.css" />
+</head>
+<body>
+  <div class="host-shell">
+    <main class="vn-stage" id="vnStage">
+      <div class="vn-bg" id="vnBg"></div>
+      <div class="vn-vignette"></div>
+
+      <!-- Top HUD -->
+      <header class="vn-hud-top">
+        <div class="hud-location">
+          <img src="assets/photos/flag.svg" alt="Guinea-Bissau Flag" class="hud-flag" />
+          <div>
+            <div class="loc-ja" id="locJa">Loading...</div>
+            <div class="loc-th" id="locTh"></div>
+          </div>
+        </div>
+
+        <div class="hud-right-group">
+          <div class="hud-pill online" id="hostStatusPill">● HOST READY</div>
+          <button class="hud-pill" id="playIntroBtn" title="เล่นวิดีโอ Intro (I)">🎬 Intro</button>
+          <button class="hud-pill" id="toggleAudioBtn" title="เปิด/ปิดเสียงพากย์+พื้นหลัง (M)">🔊 Audio ON</button>
+          <button class="hud-pill" id="toggleMotionBtn" title="เปิด/ปิดวิดีโอเปลี่ยนฉาก (V)">🎞️ Cut ON</button>
+          <button class="hud-pill" id="toggleQrBtn" title="แสดง/ซ่อน QR เชื่อมต่อมือถือ (Q)">📱 QR</button>
+          <button class="hud-pill" id="toggleThaiBtn" title="แสดง/ซ่อนคำแปลไทย (T)">🇹🇭 TH</button>
+          <button class="hud-pill" id="fsBtn" title="เต็มจอ (F)">⛶</button>
+        </div>
+      </header>
+
+      <!-- QR Code Connect Card -->
+      <aside class="host-qr-card" id="hostQrCard">
+        <div class="qr-title">📱 สแกนเพื่อคุมสไลด์จากมือถือ</div>
+        <div class="qr-box" id="qrBox"></div>
+        <div class="qr-code-id" id="qrHostId">ID: --</div>
+        <div class="qr-sub" id="qrUrlText">เปิด control.html แล้วกดค้นหาโฮส</div>
+      </aside>
+
+      <!-- Floating Photo Polaroids & Fun VN Badges (Clickable to Zoom!) -->
+      <section class="vn-props-layer" id="propsLayer">
+        <div class="vn-badges-row" id="badgesRow"></div>
+        <div class="vn-cards-row" id="cardsRow"></div>
+      </section>
+
+      <!-- 2.5D Semi-Realistic Anime BJD Bust-Up (Head-to-Chest) Per-Scene Transparent Videos (with Bust-Up PNG Fallback) -->
+      <section class="vn-sprites-layer bust-up-layer" id="spritesLayer">
+        <div class="sprite-slot bust-up" id="leftSpriteSlot">
+          <video id="leftSpriteVideo" class="bust-media hidden" loop muted playsinline preload="auto"></video>
+          <img id="leftSpriteImg" class="bust-media" alt="" />
+        </div>
+        <div class="sprite-slot bust-up" id="rightSpriteSlot">
+          <video id="rightSpriteVideo" class="bust-media hidden" loop muted playsinline preload="auto"></video>
+          <img id="rightSpriteImg" class="bust-media" alt="" />
+        </div>
+      </section>
+
+      <!-- Interactive Polaroid Lightbox Modal (Host click OR Remote Control!) -->
+      <div class="vn-polaroid-modal hidden" id="polaroidModal">
+        <div class="polaroid-modal-card" id="polaroidModalCard">
+          <button class="polaroid-close-btn" id="closePolaroidBtn" title="ปิดภาพขยาย (Esc)">✕</button>
+          <img id="polaroidModalImg" alt="" />
+          <div class="pm-ja" id="polaroidModalJa"></div>
+          <div class="pm-th" id="polaroidModalTh"></div>
+        </div>
+      </div>
+
+      <!-- Reaction Effect Overlay -->
+      <div class="vn-reaction-burst" id="reactionBurst"></div>
+
+      <!-- Anime Storytelling Video Overlay (Intro / Transitions / Outro) -->
+      <div class="vn-video-overlay hidden" id="videoOverlay" title="คลิกเพื่อข้ามวิดีโอ">
+        <video id="chibiVideo" playsinline preload="auto"></video>
+        <div class="video-skip-hint">คลิกหรือกด Space เพื่อข้าม ⏭</div>
+      </div>
+
+      <!-- Scene Voiceover + Ambient Audio Player + Video Transition BGM -->
+      <audio id="sceneAudio" preload="auto"></audio>
+      <audio id="videoBgm" src="assets/audio/bgm_gumbe.mp3" loop preload="auto"></audio>
+      <audio id="sfxNext" src="assets/audio/sfx_next.mp3" preload="auto"></audio>
+
+      <!-- Remote Laser Pointer / Touchpad Cursor -->
+      <div class="remote-cursor" id="remoteCursor"></div>
+
+      <!-- Audio Autoplay Unlock Banner (shown only if Chrome blocks remote-triggered audio) -->
+      <button type="button" id="audioUnlockBanner" class="hidden" style="position:absolute;top:72px;left:50%;transform:translateX(-50%);z-index:75;border:2px solid #FCD116;background:rgba(20,17,34,0.95);color:#ffe27a;font-family:inherit;font-size:15px;font-weight:800;padding:10px 22px;border-radius:999px;cursor:pointer;box-shadow:0 12px 32px rgba(0,0,0,0.6);">
+        🔇 เบราว์เซอร์บล็อกเสียงอัตโนมัติ — คลิกตรงนี้ 1 ครั้งเพื่อเปิดเสียงพากย์
+      </button>
+
+      <!-- Standby / Ready Screen (Waiting for Controller + Start Button) -->
+      <div class="vn-stage-screen" id="standbyOverlay">
+        <div class="stage-kicker">🇬🇼 GUINEA-BISSAU TRAVEL LOG • プレゼンテーション</div>
+        <div class="stage-title-ja">ギニアビサウ<ruby>旅日記<rt>たびにっき</rt></ruby></div>
+        <div class="stage-sub-th">หน้าเตรียมพร้อมการนำเสนอ • สแกน QR เพื่อควบคุมจากมือถือ หรือกดปุ่มเริ่มได้เลย</div>
+        <div class="stage-tricolor"></div>
+        <div class="standby-grid">
+          <div class="standby-qr-panel">
+            <div class="standby-qr-box" id="standbyQrBox"></div>
+            <div class="standby-room-id" id="standbyRoomId">ID: ---</div>
+            <div class="standby-url" id="standbyUrlText">กำลังสร้างลิงก์เชื่อมต่อ...</div>
+          </div>
+          <div class="standby-right">
+            <div class="standby-conn-pill" id="standbyConnPill">
+              <span class="standby-dot"></span>
+              <span id="standbyConnText">รอเชื่อมต่อรีโมตมือถือ (Control)...</span>
+            </div>
+            <div class="standby-conn-pill" id="standbyAudioPill" style="cursor:pointer;" title="คลิกเพื่อปลดล็อกเสียงของเบราว์เซอร์">
+              <span class="standby-dot"></span>
+              <span id="standbyAudioText">🔇 คลิกที่หน้าจอนี้ 1 ครั้งเพื่อปลดล็อกเสียงก่อนเริ่ม</span>
+            </div>
+            <div class="standby-hint">
+              • เปิดหน้า <strong>control.html</strong> บนมือถือหรือสแกน QR ด้านซ้าย<br />
+              • กดปุ่ม <strong>เริ่มนำเสนอ</strong> จากหน้านี้ หรือสั่งเริ่มจากมือถือได้ทันที<br />
+              • กดปุ่ม <strong>Space / Enter</strong> เพื่อเริ่มนำเสนอเช่นกัน
+            </div>
+            <div class="stage-btn-row" style="justify-content:flex-start;">
+              <button type="button" class="stage-btn-primary" id="startShowBtn">▶ เริ่มนำเสนอ (Start)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Final Ending / Thank You Screen (Shown after Outro or triggered from Control) -->
+      <div class="vn-stage-screen hidden" id="endingOverlay">
+        <div class="stage-kicker">OBRIGADO! • THANK YOU</div>
+        <div class="stage-title-ja">ご<ruby>清聴<rt>せいちょう</rt></ruby>ありがとうございました！</div>
+        <div class="stage-sub-ja">ギニアビサウ<ruby>旅日記<rt>たびにっき</rt></ruby> • Guinea-Bissau Presentation</div>
+        <div class="stage-sub-th">ขอบคุณที่รับชมและรับฟังครับ! • ช่วงถาม-ตอบ (Q&amp;A)</div>
+        <div class="stage-tricolor"></div>
+        <div class="ending-cast-strip">
+          <div class="ending-cast-item">
+            <img src="assets/sprites/bust_kenji.png" alt="Kenji" />
+            <span>ケンジ</span>
+          </div>
+          <div class="ending-cast-item">
+            <img src="assets/sprites/bust_mateus.png" alt="Mateus" />
+            <span>マテウス</span>
+          </div>
+          <div class="ending-cast-item">
+            <img src="assets/sprites/bust_amalia.png" alt="Amalia" />
+            <span>アマリア</span>
+          </div>
+          <div class="ending-cast-item">
+            <img src="assets/sprites/bust_mother.png" alt="Market Mother" />
+            <span><ruby>市場<rt>いちば</rt></ruby>のお<ruby>母<rt>かあ</rt></ruby>さん</span>
+          </div>
+        </div>
+        <div class="stage-btn-row">
+          <button type="button" class="stage-btn-primary" id="restartShowBtn">🔄 เริ่มใหม่ตั้งแต่ต้น (Restart)</button>
+          <button type="button" class="stage-btn-secondary" id="backStandbyBtn">⏸ กลับหน้าเตรียมพร้อม (Standby)</button>
+        </div>
+      </div>
+
+      <!-- Classic VN Dialogue Box -->
+      <section class="vn-dialogue-wrap">
+        <div class="vn-nameplate" id="nameplate">
+          <span id="speakerJa">ケンジ</span>
+          <span class="name-th" id="speakerTh"></span>
+        </div>
+        <div class="vn-dialogue-box" id="dialogueBox" title="คลิกเพื่อไปต่อ">
+          <p class="vn-text-ja" id="dialogueJa"></p>
+          <p class="vn-text-th" id="dialogueTh"></p>
+          <div class="vn-next-arrow" id="nextArrow">▼ <span id="sceneNumMini">1/7</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="vn-data.js"></script>
+  <script src="sync.js"></script>
+  <script>
+    (() => {
+      const scenes = window.VN_SCENES;
+      const vnMedia = window.VN_MEDIA || {};
+      let idx = 0;
+      let showThai = true;
+      let showQr = true;
+      let audioEnabled = true;
+      let motionCutEnabled = true;
+      let typeTimer = null;
+      let fullJaHtml = '';
+      let isTyping = false;
+      let isPlayingVideo = false;
+      let pendingVideoCallback = null;
+      let handoffTriggered = false;
+
+      const vnBg = document.getElementById('vnBg');
+      const locJa = document.getElementById('locJa');
+      const locTh = document.getElementById('locTh');
+      const badgesRow = document.getElementById('badgesRow');
+      const cardsRow = document.getElementById('cardsRow');
+      const leftSlot = document.getElementById('leftSpriteSlot');
+      const leftImg = document.getElementById('leftSpriteImg');
+      const leftVid = document.getElementById('leftSpriteVideo');
+      const rightSlot = document.getElementById('rightSpriteSlot');
+      const rightImg = document.getElementById('rightSpriteImg');
+      const rightVid = document.getElementById('rightSpriteVideo');
+      const nameplate = document.getElementById('nameplate');
+      const speakerJa = document.getElementById('speakerJa');
+      const speakerTh = document.getElementById('speakerTh');
+      const dialogueJa = document.getElementById('dialogueJa');
+      const dialogueTh = document.getElementById('dialogueTh');
+      const sceneNumMini = document.getElementById('sceneNumMini');
+      const hostQrCard = document.getElementById('hostQrCard');
+      const qrBox = document.getElementById('qrBox');
+      const qrHostId = document.getElementById('qrHostId');
+      const qrUrlText = document.getElementById('qrUrlText');
+      const hostStatusPill = document.getElementById('hostStatusPill');
+      const reactionBurst = document.getElementById('reactionBurst');
+      const videoOverlay = document.getElementById('videoOverlay');
+      const chibiVideo = document.getElementById('chibiVideo');
+      const sceneAudio = document.getElementById('sceneAudio');
+      const videoBgm = document.getElementById('videoBgm');
+      const sfxNext = document.getElementById('sfxNext');
+      videoBgm.volume = 0.48;
+      sfxNext.volume = 0.55;
+      const toggleAudioBtn = document.getElementById('toggleAudioBtn');
+      const toggleMotionBtn = document.getElementById('toggleMotionBtn');
+      const playIntroBtn = document.getElementById('playIntroBtn');
+
+      const polaroidModal = document.getElementById('polaroidModal');
+      const polaroidModalImg = document.getElementById('polaroidModalImg');
+      const polaroidModalJa = document.getElementById('polaroidModalJa');
+      const polaroidModalTh = document.getElementById('polaroidModalTh');
+      const closePolaroidBtn = document.getElementById('closePolaroidBtn');
+      const standbyOverlay = document.getElementById('standbyOverlay');
+      const standbyQrBox = document.getElementById('standbyQrBox');
+      const standbyRoomId = document.getElementById('standbyRoomId');
+      const standbyUrlText = document.getElementById('standbyUrlText');
+      const standbyConnPill = document.getElementById('standbyConnPill');
+      const standbyConnText = document.getElementById('standbyConnText');
+      const standbyAudioPill = document.getElementById('standbyAudioPill');
+      const standbyAudioText = document.getElementById('standbyAudioText');
+      const audioUnlockBanner = document.getElementById('audioUnlockBanner');
+      const remoteCursor = document.getElementById('remoteCursor');
+      const vnStageEl = document.getElementById('vnStage');
+      const startShowBtn = document.getElementById('startShowBtn');
+      const endingOverlay = document.getElementById('endingOverlay');
+      const restartShowBtn = document.getElementById('restartShowBtn');
+      const backStandbyBtn = document.getElementById('backStandbyBtn');
+
+      let showMode = 'standby'; // 'standby' | 'live' | 'ending'
+      let controllerConnected = false;
+      let audioUnlocked = false;
+
+      function unlockAudio() {
+        if (audioUnlocked) return;
+        audioUnlocked = true;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            const ac = new AC();
+            if (ac.state === 'suspended') ac.resume().catch(() => {});
+          }
+        } catch {}
+        standbyAudioPill.classList.add('connected');
+        standbyAudioText.textContent = '🔊 เสียงพากย์พร้อมใช้งานแล้ว (Audio Unlocked)';
+        audioUnlockBanner.classList.add('hidden');
+      }
+
+      document.addEventListener('pointerdown', unlockAudio, { once: true });
+      document.addEventListener('keydown', unlockAudio, { once: true });
+      sceneAudio.addEventListener('playing', () => {
+        unlockAudio();
+        audioUnlockBanner.classList.add('hidden');
+      });
+      videoBgm.addEventListener('playing', () => {
+        unlockAudio();
+        audioUnlockBanner.classList.add('hidden');
+      });
+      audioUnlockBanner.addEventListener('click', () => {
+        unlockAudio();
+        if (isPlayingVideo && audioEnabled) {
+          videoBgm.play().catch(() => {});
+        } else if (showMode === 'live' && audioEnabled && scenes[idx]?.audio) {
+          playSceneAudio(scenes[idx].audio);
+        }
+      });
+
+      // Remote Touchpad / Laser Pointer Cursor Controller
+      let cursorHideTimer = null;
+      let lastPointerX = 0.5;
+      let lastPointerY = 0.5;
+
+      function moveRemoteCursor(x, y, visible = true) {
+        if (cursorHideTimer) clearTimeout(cursorHideTimer);
+        if (!visible) {
+          remoteCursor.classList.remove('visible');
+          return;
+        }
+        lastPointerX = Math.max(0, Math.min(1, Number(x ?? 0.5)));
+        lastPointerY = Math.max(0, Math.min(1, Number(y ?? 0.5)));
+        remoteCursor.style.left = `${(lastPointerX * 100).toFixed(2)}%`;
+        remoteCursor.style.top = `${(lastPointerY * 100).toFixed(2)}%`;
+        remoteCursor.classList.add('visible');
+        cursorHideTimer = setTimeout(() => remoteCursor.classList.remove('visible'), 4000);
+      }
+
+      function clickAtRemoteCursor(x, y) {
+        const nx = typeof x === 'number' ? x : lastPointerX;
+        const ny = typeof y === 'number' ? y : lastPointerY;
+        moveRemoteCursor(nx, ny, true);
+        remoteCursor.classList.remove('clicking');
+        void remoteCursor.offsetWidth;
+        remoteCursor.classList.add('clicking');
+        setTimeout(() => remoteCursor.classList.remove('clicking'), 180);
+
+        const rect = vnStageEl.getBoundingClientRect();
+        const px = rect.left + nx * rect.width;
+        const py = rect.top + ny * rect.height;
+        const el = document.elementFromPoint(px, py);
+        if (el) {
+          const target = el.closest('button, a, .vn-polaroid, .vn-dialogue-box, .vn-video-overlay, .vn-polaroid-modal') || el;
+          target.click();
+        }
+      }
+
+      // Tokenize HTML containing <ruby>...</ruby> so typewriter never splits a ruby tag!
+      function tokenizeRubyHtml(html) {
+        const tokens = [];
+        const re = /(<ruby>[\s\S]*?<\/ruby>)|([^<])/g;
+        let m;
+        while ((m = re.exec(html)) !== null) {
+          tokens.push(m[0]);
+        }
+        return tokens;
+      }
+
+      function resetVideoToStart(vidEl) {
+        if (!vidEl) return;
+        vidEl.pause();
+        try {
+          if (vidEl.readyState >= 1) vidEl.currentTime = 0;
+        } catch {}
+      }
+
+      function syncCharacterVideos() {
+        const s = scenes[idx];
+        const audioPlaying = !sceneAudio.paused && !sceneAudio.ended;
+        const hasHandoff = Boolean(s && s.handoff);
+
+        [
+          { slot: leftSlot, vid: leftVid },
+          { slot: rightSlot, vid: rightVid }
+        ].forEach(({ slot, vid }) => {
+          if (slot.classList.contains('hidden') || vid.classList.contains('hidden')) return;
+          const isSpeakingSlot = slot.classList.contains('speaking');
+          const isTalkerInScene = isSpeakingSlot || hasHandoff;
+
+          if (isTalkerInScene) {
+            if (audioPlaying && isSpeakingSlot) {
+              if (vid.paused) vid.play().catch(() => {});
+            } else {
+              resetVideoToStart(vid);
+            }
+          } else {
+            // Pure listener clip (e.g. Kenji nodding in Scenes 2, 3, 6) stays gently alive
+            if (vid.paused) vid.play().catch(() => {});
+          }
+        });
+      }
+
+      function stopAudio() {
+        sceneAudio.pause();
+        sceneAudio.currentTime = 0;
+        leftSlot.classList.remove('talking-now');
+        rightSlot.classList.remove('talking-now');
+        syncCharacterVideos();
+      }
+
+      function playSceneAudio(src) {
+        stopAudio();
+        handoffTriggered = false;
+        if (!audioEnabled || !src) return;
+        sceneAudio.src = src;
+        sceneAudio.play().then(() => {
+          unlockAudio();
+          audioUnlockBanner.classList.add('hidden');
+          updateTalkingVisuals();
+        }).catch(() => {
+          // Browser blocked autoplay before any click on host.html
+          audioUnlockBanner.classList.remove('hidden');
+        });
+      }
+
+      function updateTalkingVisuals() {
+        const playing = !sceneAudio.paused && !sceneAudio.ended;
+        leftSlot.classList.toggle('talking-now', playing && leftSlot.classList.contains('speaking'));
+        rightSlot.classList.toggle('talking-now', playing && rightSlot.classList.contains('speaking'));
+        syncCharacterVideos();
+      }
+
+      sceneAudio.addEventListener('ended', () => {
+        leftSlot.classList.remove('talking-now');
+        rightSlot.classList.remove('talking-now');
+        syncCharacterVideos();
+      });
+
+      sceneAudio.addEventListener('timeupdate', () => {
+        const s = scenes[idx];
+        if (!s || !s.handoff || handoffTriggered) return;
+        if (sceneAudio.currentTime >= s.handoff.atSec) {
+          handoffTriggered = true;
+          leftSlot.classList.toggle('speaking', Boolean(s.handoff.leftActive));
+          leftSlot.classList.toggle('dimmed', !s.handoff.leftActive);
+          rightSlot.classList.toggle('speaking', Boolean(s.handoff.rightActive));
+          rightSlot.classList.toggle('dimmed', !s.handoff.rightActive);
+          updateTalkingVisuals();
+        }
+      });
+
+      function stopVideoBgm() {
+        videoBgm.pause();
+      }
+
+      function closeVideoOverlay(runCallback = true) {
+        chibiVideo.pause();
+        stopVideoBgm();
+        videoOverlay.classList.add('hidden');
+        isPlayingVideo = false;
+        const cb = pendingVideoCallback;
+        pendingVideoCallback = null;
+        if (runCallback && typeof cb === 'function') cb();
+      }
+
+      function playChibiVideo(src, onDone) {
+        if (!src) {
+          if (typeof onDone === 'function') onDone();
+          return;
+        }
+        closePolaroid();
+        stopAudio();
+        isPlayingVideo = true;
+        pendingVideoCallback = onDone || null;
+        // Keep muted so Chrome NEVER blocks Intro/Transition/Outro playback even when triggered remotely!
+        chibiVideo.muted = true;
+        chibiVideo.currentTime = 0;
+        chibiVideo.src = src;
+        videoOverlay.classList.remove('hidden');
+        if (audioEnabled) {
+          try {
+            sfxNext.currentTime = 0;
+            sfxNext.play().catch(() => {});
+          } catch {}
+          if (src.includes('intro_story')) videoBgm.currentTime = 0;
+          videoBgm.play().then(() => {
+            unlockAudio();
+            audioUnlockBanner.classList.add('hidden');
+          }).catch(() => {
+            audioUnlockBanner.classList.remove('hidden');
+          });
+        }
+        const tryPlay = () => chibiVideo.play().catch(() => {
+          chibiVideo.muted = true;
+          chibiVideo.play().catch(() => closeVideoOverlay(true));
+        });
+        tryPlay();
+      }
+
+      chibiVideo.addEventListener('ended', () => closeVideoOverlay(true));
+      videoOverlay.addEventListener('click', () => closeVideoOverlay(true));
+
+      function openPolaroid(cardIndex) {
+        const s = scenes[idx];
+        const card = (s && s.cards && s.cards[cardIndex]) ? s.cards[cardIndex] : null;
+        if (!card) return;
+        polaroidModalImg.src = card.img;
+        polaroidModalImg.alt = card.labelPlain || '';
+        polaroidModalJa.innerHTML = card.labelJa;
+        polaroidModalTh.textContent = card.labelTh || '';
+        polaroidModalTh.classList.toggle('hidden', !showThai);
+        polaroidModal.classList.remove('hidden');
+      }
+
+      function closePolaroid() {
+        polaroidModal.classList.add('hidden');
+      }
+
+      closePolaroidBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closePolaroid();
+      });
+      polaroidModal.addEventListener('click', (e) => {
+        if (e.target === polaroidModal) closePolaroid();
+      });
+
+      function finishTyping() {
+        if (typeTimer) clearInterval(typeTimer);
+        typeTimer = null;
+        isTyping = false;
+        dialogueJa.innerHTML = fullJaHtml;
+      }
+
+      function startTypewriter(html) {
+        finishTyping();
+        fullJaHtml = html;
+        const tokens = tokenizeRubyHtml(html);
+        isTyping = true;
+        dialogueJa.innerHTML = '';
+        let pos = 0;
+        typeTimer = setInterval(() => {
+          pos += 1;
+          dialogueJa.innerHTML = tokens.slice(0, pos).join('');
+          if (pos >= tokens.length) {
+            finishTyping();
+          }
+        }, 28);
+      }
+
+      function applyBustSprite(slot, imgEl, vidEl, cfg) {
+        slot.classList.remove('hidden', 'dimmed', 'speaking', 'talking-now');
+        if (!cfg) {
+          slot.classList.add('hidden');
+          imgEl.removeAttribute('src');
+          vidEl.pause();
+          vidEl.removeAttribute('src');
+          vidEl.dataset.loadedSrc = '';
+          vidEl.classList.add('hidden');
+          return;
+        }
+        // Static Bust-Up 2.5D BJD fallback while per-scene video is not yet added
+        imgEl.src = cfg.bust;
+        imgEl.alt = cfg.alt || '';
+        imgEl.classList.remove('hidden');
+        vidEl.classList.add('hidden');
+
+        // Automatically sync per-scene transparent WebM video with voice playback!
+        if (cfg.video) {
+          vidEl.onloadeddata = () => {
+            imgEl.classList.add('hidden');
+            vidEl.classList.remove('hidden');
+            resetVideoToStart(vidEl);
+            syncCharacterVideos();
+          };
+          vidEl.onerror = () => {
+            vidEl.classList.add('hidden');
+            imgEl.classList.remove('hidden');
+          };
+          vidEl.dataset.loadedSrc = cfg.video;
+          vidEl.src = cfg.video;
+        }
+
+        slot.classList.add(cfg.active ? 'speaking' : 'dimmed');
+      }
+
+      function renderScene(newIdx) {
+        if (newIdx < 0) newIdx = 0;
+        if (newIdx >= scenes.length) newIdx = scenes.length - 1;
+        closePolaroid();
+        idx = newIdx;
+        const s = scenes[idx];
+
+        vnBg.style.backgroundImage = `url('${s.bg}')`;
+        locJa.innerHTML = `${s.chapter} • ${s.locationJa}`;
+        locTh.textContent = s.locationTh;
+
+        // Badges (with Furigana!)
+        badgesRow.innerHTML = (s.badges || []).map((b) => `
+          <div class="vn-badge-chip">
+            <span>${b.icon}</span>
+            <strong>${b.ja}</strong>
+            <span class="badge-th-text" ${showThai ? '' : 'style="display:none"'}>(${b.th})</span>
+          </div>
+        `).join('');
+
+        // Interactive Clickable Polaroids (with Furigana!)
+        const tilts = [-3.0, 2.2, -1.8];
+        cardsRow.innerHTML = (s.cards || []).map((c, i) => `
+          <button type="button" class="vn-polaroid ${c.contain ? 'contain' : ''}" data-card-idx="${i}" style="--tilt:${tilts[i % tilts.length]}deg" title="คลิกเพื่อขยายภาพโพลารอยด์">
+            <img src="${c.img}" alt="${c.labelPlain || ''}" />
+            <div class="p-ja">${c.labelJa}</div>
+            <div class="p-th" ${showThai ? '' : 'style="display:none"'}>${c.labelTh}</div>
+          </button>
+        `).join('');
+
+        cardsRow.querySelectorAll('.vn-polaroid').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openPolaroid(Number(btn.dataset.cardIdx));
+          });
+        });
+
+        applyBustSprite(leftSlot, leftImg, leftVid, s.leftSprite);
+        applyBustSprite(rightSlot, rightImg, rightVid, s.rightSprite);
+
+        nameplate.className = 'vn-nameplate' + (s.speakerColor === 'green' ? ' color-green' : s.speakerColor === 'pink' ? ' color-pink' : '');
+        speakerJa.innerHTML = s.speaker;
+        speakerTh.textContent = showThai ? `• ${s.speakerTh}` : '';
+
+        startTypewriter(s.dialogueJa);
+        dialogueTh.textContent = s.dialogueTh;
+        dialogueTh.classList.toggle('hidden', !showThai);
+        sceneNumMini.textContent = `${idx + 1}/${scenes.length}`;
+        playSceneAudio(s.audio);
+
+        hostSync.updateState({
+          mode: showMode,
+          sceneIndex: idx,
+          totalScenes: scenes.length,
+          sceneTitle: `${s.chapter}: ${s.locationPlain || ''}`,
+          showThai,
+          showQr
+        });
+      }
+
+      function markControllerConnected() {
+        if (controllerConnected) return;
+        controllerConnected = true;
+        standbyConnPill.classList.add('connected');
+        standbyConnText.textContent = '✅ เชื่อมต่อรีโมตมือถือแล้ว! พร้อมเริ่มนำเสนอ';
+      }
+
+      function showStandbyScreen() {
+        showMode = 'standby';
+        closePolaroid();
+        closeVideoOverlay(false);
+        stopAudio();
+        endingOverlay.classList.add('hidden');
+        standbyOverlay.classList.remove('hidden');
+        hostSync.updateState({ mode: showMode, sceneIndex: idx });
+      }
+
+      function showEndingScreen() {
+        showMode = 'ending';
+        closePolaroid();
+        closeVideoOverlay(false);
+        stopAudio();
+        standbyOverlay.classList.add('hidden');
+        endingOverlay.classList.remove('hidden');
+        hostSync.updateState({ mode: showMode, sceneIndex: idx });
+      }
+
+      function startShow() {
+        showMode = 'live';
+        standbyOverlay.classList.add('hidden');
+        endingOverlay.classList.add('hidden');
+        hostSync.updateState({ mode: showMode, sceneIndex: 0 });
+        if (motionCutEnabled && vnMedia.introVideo) {
+          playChibiVideo(vnMedia.introVideo, () => renderScene(0));
+        } else {
+          renderScene(0);
+        }
+      }
+
+      function advanceScene() {
+        if (showMode === 'standby') {
+          startShow();
+          return;
+        }
+        if (showMode === 'ending') {
+          return;
+        }
+        if (!polaroidModal.classList.contains('hidden')) {
+          closePolaroid();
+          return;
+        }
+        if (isPlayingVideo) {
+          closeVideoOverlay(true);
+          return;
+        }
+        if (isTyping) {
+          finishTyping();
+          return;
+        }
+        const currentScene = scenes[idx];
+        if (idx >= scenes.length - 1) {
+          if (motionCutEnabled && vnMedia.outroVideo) {
+            playChibiVideo(vnMedia.outroVideo, () => showEndingScreen());
+          } else {
+            showEndingScreen();
+          }
+          return;
+        }
+        if (motionCutEnabled && currentScene.transitionAfter) {
+          playChibiVideo(currentScene.transitionAfter, () => renderScene(idx + 1));
+        } else {
+          renderScene(idx + 1);
+        }
+      }
+
+      function triggerReaction(label) {
+        reactionBurst.innerHTML = label || '✨ すごい！';
+        reactionBurst.classList.remove('show');
+        void reactionBurst.offsetWidth;
+        reactionBurst.classList.add('show');
+      }
+
+      function toggleThai(val) {
+        showThai = typeof val === 'boolean' ? val : !showThai;
+        renderScene(idx);
+      }
+
+      function toggleQr(val) {
+        showQr = typeof val === 'boolean' ? val : !showQr;
+        hostQrCard.classList.toggle('hidden', !showQr);
+        hostSync.updateState({ showQr });
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      const hostSync = new window.VNHostSync({
+        onCommand: (cmd) => {
+          if (!cmd || !cmd.type) return;
+          markControllerConnected();
+          if (cmd.type === 'controllerHello') {
+            hostSync.updateState({ mode: showMode, sceneIndex: idx });
+          } else if (cmd.type === 'startShow') {
+            startShow();
+          } else if (cmd.type === 'showStandby') {
+            showStandbyScreen();
+          } else if (cmd.type === 'showEnding') {
+            showEndingScreen();
+          } else if (cmd.type === 'next') {
+            advanceScene();
+          } else if (cmd.type === 'prev') {
+            if (showMode === 'ending') {
+              showMode = 'live';
+              endingOverlay.classList.add('hidden');
+              renderScene(scenes.length - 1);
+              return;
+            }
+            if (showMode === 'standby') return;
+            closeVideoOverlay(false);
+            renderScene(idx - 1);
+          } else if (cmd.type === 'goto') {
+            showMode = 'live';
+            standbyOverlay.classList.add('hidden');
+            endingOverlay.classList.add('hidden');
+            closeVideoOverlay(false);
+            renderScene(Number(cmd.payload?.index ?? 0));
+          } else if (cmd.type === 'skip') {
+            if (isPlayingVideo) closeVideoOverlay(true);
+            else finishTyping();
+          } else if (cmd.type === 'openPolaroid') {
+            openPolaroid(Number(cmd.payload?.cardIndex ?? 0));
+          } else if (cmd.type === 'closePolaroid') {
+            closePolaroid();
+          } else if (cmd.type === 'toggleThai') {
+            toggleThai(cmd.payload?.value);
+          } else if (cmd.type === 'toggleQr') {
+            toggleQr(cmd.payload?.value);
+          } else if (cmd.type === 'toggleFullscreen') {
+            toggleFullscreen();
+          } else if (cmd.type === 'pointerMove') {
+            moveRemoteCursor(cmd.payload?.x, cmd.payload?.y, cmd.payload?.visible !== false);
+          } else if (cmd.type === 'pointerClick') {
+            clickAtRemoteCursor(cmd.payload?.x, cmd.payload?.y);
+          } else if (cmd.type === 'replayAudio') {
+            if (showMode === 'live' && scenes[idx]?.audio) {
+              audioEnabled = true;
+              toggleAudioBtn.textContent = '🔊 Audio ON';
+              playSceneAudio(scenes[idx].audio);
+            }
+          } else if (cmd.type === 'togglePauseAudio') {
+            if (sceneAudio.src) {
+              if (sceneAudio.paused) {
+                sceneAudio.play().then(() => updateTalkingVisuals()).catch(() => {});
+              } else {
+                sceneAudio.pause();
+                updateTalkingVisuals();
+              }
+            }
+          } else if (cmd.type === 'toggleAudio') {
+            toggleAudioBtn.click();
+            hostSync.updateState({ audioEnabled });
+          } else if (cmd.type === 'setVolume') {
+            const v = Math.max(0, Math.min(1, Number(cmd.payload?.value ?? 1)));
+            sceneAudio.volume = v;
+            videoBgm.volume = v * 0.48;
+            sfxNext.volume = v * 0.55;
+          } else if (cmd.type === 'toggleMotion') {
+            toggleMotionBtn.click();
+            hostSync.updateState({ motionCutEnabled });
+          } else if (cmd.type === 'playIntro') {
+            showMode = 'live';
+            standbyOverlay.classList.add('hidden');
+            endingOverlay.classList.add('hidden');
+            playChibiVideo(vnMedia.introVideo, () => renderScene(0));
+          } else if (cmd.type === 'playOutro') {
+            showMode = 'live';
+            standbyOverlay.classList.add('hidden');
+            endingOverlay.classList.add('hidden');
+            playChibiVideo(vnMedia.outroVideo, () => showEndingScreen());
+          } else if (cmd.type === 'react') {
+            triggerReaction(cmd.payload?.label || '✨ すごい！');
+          }
+        },
+        onTransportChange: (info) => {
+          const modes = [];
+          if (info.local) modes.push('LAN');
+          if (info.cloud) modes.push('Cloud');
+          hostStatusPill.textContent = `● ${hostSync.hostId}` + (modes.length ? ` (${modes.join('+')})` : '');
+          qrUrlText.textContent = info.controlUrl;
+          standbyUrlText.textContent = info.controlUrl;
+          renderQr(info.controlUrl);
+        }
+      });
+
+      function renderQr(url) {
+        qrBox.innerHTML = '';
+        standbyQrBox.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          new QRCode(qrBox, {
+            text: url,
+            width: 120,
+            height: 120,
+            colorDark: '#141122',
+            colorLight: '#ffffff'
+          });
+          new QRCode(standbyQrBox, {
+            text: url,
+            width: 144,
+            height: 144,
+            colorDark: '#141122',
+            colorLight: '#ffffff'
+          });
+        }
+      }
+
+      startShowBtn.addEventListener('click', startShow);
+      restartShowBtn.addEventListener('click', startShow);
+      backStandbyBtn.addEventListener('click', showStandbyScreen);
+      document.getElementById('dialogueBox').addEventListener('click', advanceScene);
+      playIntroBtn.addEventListener('click', () => {
+        playChibiVideo(vnMedia.introVideo, () => renderScene(0));
+      });
+      toggleAudioBtn.addEventListener('click', () => {
+        audioEnabled = !audioEnabled;
+        toggleAudioBtn.textContent = audioEnabled ? '🔊 Audio ON' : '🔇 Audio OFF';
+        if (!audioEnabled) {
+          stopAudio();
+          stopVideoBgm();
+        } else if (isPlayingVideo) {
+          videoBgm.play().catch(() => {});
+        } else {
+          playSceneAudio(scenes[idx]?.audio);
+        }
+      });
+      toggleMotionBtn.addEventListener('click', () => {
+        motionCutEnabled = !motionCutEnabled;
+        toggleMotionBtn.textContent = motionCutEnabled ? '🎞️ Cut ON' : '🎞️ Cut OFF';
+      });
+      document.getElementById('toggleQrBtn').addEventListener('click', () => toggleQr());
+      document.getElementById('toggleThaiBtn').addEventListener('click', () => toggleThai());
+      document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closePolaroid();
+        } else if (e.key === 'Enter' && showMode === 'standby') {
+          e.preventDefault();
+          startShow();
+        } else if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          advanceScene();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          closeVideoOverlay(false);
+          renderScene(idx - 1);
+        } else if (e.key.toLowerCase() === 'i') {
+          playChibiVideo(vnMedia.introVideo, () => renderScene(0));
+        } else if (e.key.toLowerCase() === 'm') {
+          toggleAudioBtn.click();
+        } else if (e.key.toLowerCase() === 'v') {
+          toggleMotionBtn.click();
+        } else if (e.key.toLowerCase() === 'q') {
+          toggleQr();
+        } else if (e.key.toLowerCase() === 't') {
+          toggleThai();
+        } else if (e.key.toLowerCase() === 'f') {
+          toggleFullscreen();
+        }
+      });
+
+      hostSync.start().then((controlUrl) => {
+        qrHostId.textContent = `ID: ${hostSync.hostId}`;
+        standbyRoomId.textContent = `ID: ${hostSync.hostId}`;
+        qrUrlText.textContent = controlUrl;
+        standbyUrlText.textContent = controlUrl;
+        renderQr(controlUrl);
+        showStandbyScreen();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ギニアビサウ VN — Guinea-Bissau Presentation Launcher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Noto+Sans+Thai:wght@400;600;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: 'Noto Sans JP', 'Noto Sans Thai', system-ui, sans-serif;
+      background: radial-gradient(circle at top, #28203f 0%, #100e18 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .launcher {
+      width: min(820px, 100%);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 207, 102, 0.35);
+      border-radius: 26px;
+      padding: clamp(22px, 4vw, 38px);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .top-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 207, 102, 0.16);
+      color: #ffcf66;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+
+    .top-tag img {
+      width: 20px;
+      height: 12px;
+      border-radius: 2px;
+    }
+
+    h1 {
+      font-size: clamp(24px, 3.6vw, 36px);
+      font-weight: 900;
+      line-height: 1.25;
+      margin-bottom: 6px;
+    }
+
+    .sub {
+      color: #d7d5e8;
+      font-size: 14.5px;
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .cards {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .mode-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 22px;
+      border-radius: 20px;
+      text-decoration: none;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-3px);
+      border-color: #ffcf66;
+      background: rgba(255, 207, 102, 0.12);
+    }
+
+    .mode-card.ctrl:hover {
+      border-color: #6ef0b4;
+      background: rgba(110, 240, 180, 0.12);
+    }
+
+    .emoji {
+      font-size: 32px;
+    }
+
+    .mode-card h2 {
+      font-size: 19px;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+
+    .mode-card p {
+      font-size: 13px;
+      color: #cfcde0;
+      line-height: 1.5;
+    }
+
+    .cta {
+      align-self: flex-start;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: #ffcf66;
+      color: #191326;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+
+    .mode-card.ctrl .cta {
+      background: #6ef0b4;
+      color: #111b17;
+    }
+
+    .lan-hint {
+      margin-top: 18px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      font-size: 12.5px;
+      color: #cfcde0;
+      line-height: 1.5;
+    }
+
+    .lan-hint code {
+      color: #ffcf66;
+      font-family: ui-monospace, monospace;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="launcher">
+    <div class="top-tag">
+      <img src="assets/photos/flag.svg" alt="Guinea-Bissau Flag" />
+      <span>2.5D Anime BJD Visual Novel Presentation</span>
+    </div>
+    <h1>ギニアビサウ<ruby>旅日記<rt>たびにっき</rt></ruby> (Guinea-Bissau VN)</h1>
+    <p class="sub">
+      สไลด์นำเสนอสไตล์เกม Visual Novel ญี่ปุ่น (ตัวละคร 2.5D Semi-Realistic Anime BJD ผสมภาพจริงของกินี-บิสเซา)
+      พร้อมระบบแยกหน้าจอ Host และรีโมทควบคุมผ่านมือถือ
+    </p>
+
+    <div class="cards">
+      <a class="mode-card" href="host.html">
+        <div>
+          <div class="emoji">🖥️</div>
+          <h2>Host — หน้าจอพรีเซนต์</h2>
+          <p>เปิดบนคอมพิวเตอร์หรือโปรเจกเตอร์ แสดงฉากเกม VN 16:9 เต็มตา พร้อม QR Code ให้มือถือสแกนเชื่อมต่อ</p>
+        </div>
+        <span class="cta">เปิดหน้า Host →</span>
+      </a>
+
+      <a class="mode-card ctrl" href="control.html">
+        <div>
+          <div class="emoji">📱</div>
+          <h2>Controller — รีโมทมือถือ</h2>
+          <p>ค้นหา Host ที่เปิดอยู่ ดูสคริปต์บทพูดภาษาญี่ปุ่น–ไทย กดเปลี่ยนฉาก ข้ามหน้า และยิงรีแอคชั่นขึ้นจอ Host</p>
+        </div>
+        <span class="cta">เปิดหน้า Controller →</span>
+      </a>
+    </div>
+
+    <div class="lan-hint" id="lanHint">
+      💡 <strong>วิธีใช้บน Wi-Fi เดียวกัน:</strong> รัน <code>python server.py</code> แล้วเปิด <code>host.html</code>
+      บนคอม จากนั้นสแกน QR Code จากมือถือ (หรือเปิด <code>control.html</code>) เพื่อค้นหา Host ที่เปิดอยู่ได้ทันที •
+      หากอัปโหลดขึ้นโฮสต์ออนไลน์ ระบบจะเชื่อมต่อผ่าน Cloud WebSocket ให้อัตโนมัติ
+    </div>
+  </main>
+  <script>
+    fetch('/api/info').then(r => r.ok ? r.json() : null).then(d => {
+      if (d && d.lanIp) {
+        document.getElementById('lanHint').innerHTML =
+          `✅ <strong>Local LAN Server พร้อมใช้งาน:</strong> Host บนเครื่องนี้: <code>${d.hostUrl}</code> &nbsp;|&nbsp; มือถือเปิด: <code>${d.controlUrl}</code>`;
+      }
+    }).catch(() => { });
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ギニアビサウ VN — Mobile Controller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <link rel="stylesheet" href="vn.css" />
+</head>
+<body class="ctrl-body">
+  <div class="ctrl-app">
+    <header class="ctrl-header">
+      <div>
+        <div class="ctrl-title">📱 VN Remote Controller</div>
+        <div style="font-size:11px; color:#b6b2cc;" id="transportLabel">กำลังเชื่อมต่อระบบค้นหาโฮส...</div>
+      </div>
+      <div class="ctrl-status" id="connStatus">ยังไม่เชื่อมต่อ</div>
+    </header>
+
+    <!-- Active Host Discovery -->
+    <section class="ctrl-card">
+      <div class="ctrl-card-head">
+        <h2>🔍 ค้นหาโฮสที่เปิดอยู่ (Active Hosts)</h2>
+        <button class="btn-scan" id="scanBtn">สแกนใหม่</button>
+      </div>
+      <div class="hosts-list" id="hostsList">
+        <div class="empty-hosts">กำลังค้นหาหน้า Host ที่เปิดอยู่...</div>
+      </div>
+    </section>
+
+    <!-- Show Stage Control (Standby / Start / Ending) -->
+    <section class="ctrl-card ctrl-show-card">
+      <div class="ctrl-card-head">
+        <h2>🎬 สถานะหน้าจอ Host</h2>
+        <span class="ctrl-mode-pill" id="hostModePill">⏳ หน้าเตรียมพร้อม</span>
+      </div>
+      <button class="ctrl-btn-start" id="startShowCtrlBtn">▶ เริ่มนำเสนอ (Start Show)</button>
+      <div class="ctrl-show-subrow">
+        <button class="ctrl-tool-btn" id="standbyCtrlBtn">⏸ กลับหน้าเตรียมพร้อม</button>
+        <button class="ctrl-tool-btn" id="endingCtrlBtn">🏁 แสดงหน้าจบ (Q&amp;A)</button>
+      </div>
+    </section>
+
+    <!-- Presenter Script Card -->
+    <section class="ctrl-card script-card">
+      <div class="script-scene-badge" id="scriptBadge">Scene 01 / 07</div>
+      <div class="script-ja-main" id="scriptJa">おはようございます。今回はギニアビサウについてプレゼンします。</div>
+      <div class="script-th-main" id="scriptTh">อรุณสวัสดิ์ครับ ครั้งนี้ผมจะมานำเสนอเรื่องประเทศกินี-บิสเซาครับ</div>
+      <div class="script-next-preview" id="scriptNext">ถัดไป: ...</div>
+    </section>
+
+    <!-- Main Playback Controls -->
+    <section class="ctrl-main-actions">
+      <button class="ctrl-btn-big ctrl-btn-prev" id="prevBtn">◀ ย้อนกลับ</button>
+      <button class="ctrl-btn-big ctrl-btn-next" id="nextBtn">▶ เดินบทต่อ (Next)</button>
+    </section>
+
+    <!-- Jump to Scene -->
+    <section class="ctrl-card">
+      <div class="ctrl-card-head">
+        <h2>🎬 ข้ามไปฉาก (Scene 1–7)</h2>
+      </div>
+      <div class="scene-pills-grid" id="sceneGrid"></div>
+    </section>
+
+    <!-- Polaroid Photo Lightbox Remote Control -->
+    <section class="ctrl-card">
+      <div class="ctrl-card-head">
+        <h2>📸 ขยายภาพโพลารอยด์บนจอ Host</h2>
+        <button class="btn-scan" id="closePolaroidCtrlBtn">✕ ปิดภาพขยาย</button>
+      </div>
+      <div class="ctrl-polaroid-grid" id="polaroidCtrlGrid"></div>
+    </section>
+
+    <!-- Remote Touchpad & Laser Pointer for Host Screen -->
+    <section class="ctrl-card">
+      <div class="ctrl-card-head">
+        <h2>🖱️ ทัชแพดคุมหน้าจอ Host (Touchpad &amp; Laser)</h2>
+        <button class="btn-scan" id="hideCursorBtn">🙈 ซ่อนจุดชี้</button>
+      </div>
+      <div class="touchpad-surface" id="touchpadSurface">
+        <div class="touchpad-hint">
+          <span>🔴 ลากนิ้วเพื่อชี้เลเซอร์บนจอ Host</span>
+          <span>👆 แตะ 1 ครั้งเพื่อคลิกปุ่ม/โพลารอยด์ตำแหน่งนั้น</span>
+        </div>
+        <div class="touchpad-dot" id="touchpadDot"></div>
+      </div>
+      <div class="ctrl-show-subrow">
+        <button class="ctrl-tool-btn" id="tapClickBtn">👆 คลิกตำแหน่งที่ชี้ (Click)</button>
+        <button class="ctrl-tool-btn" id="centerCursorBtn">🎯 รีเซ็ตจุดชี้ตรงกลาง</button>
+      </div>
+    </section>
+
+    <!-- Fine-Grained Audio & Video Controls -->
+    <section class="ctrl-card">
+      <div class="ctrl-card-head">
+        <h2>🎛️ ควบคุมเสียง &amp; วิดีโอละเอียด</h2>
+      </div>
+      <div class="ctrl-tools-grid">
+        <button class="ctrl-tool-btn" id="replayAudioBtn">🔁 เล่นเสียงฉากนี้ซ้ำ</button>
+        <button class="ctrl-tool-btn" id="pauseAudioBtn">⏯ หยุด / เล่นเสียง</button>
+        <button class="ctrl-tool-btn" id="toggleAudioCtrlBtn">🔊 เปิด/ปิดเสียง Host</button>
+        <button class="ctrl-tool-btn" id="toggleMotionCtrlBtn">🎞️ เปิด/ปิดคลิปคั่นฉาก</button>
+        <button class="ctrl-tool-btn" id="playIntroCtrlBtn">🎬 เล่น Intro ใหม่</button>
+        <button class="ctrl-tool-btn" id="playOutroCtrlBtn">🎬 เล่น Outro</button>
+      </div>
+      <div class="ctrl-volume-row">
+        <span>🔊 ระดับเสียง</span>
+        <input type="range" id="volumeSlider" min="0" max="100" value="100" />
+        <span id="volumeLabel">100%</span>
+      </div>
+    </section>
+
+    <!-- VN Reactions & Screen Toggles -->
+    <section class="ctrl-card">
+      <div class="ctrl-card-head">
+        <h2>✨ รีแอคชั่น &amp; ควบคุมหน้าจอ Host</h2>
+      </div>
+      <div class="reactions-grid" style="margin-bottom:10px;">
+        <button class="react-btn" data-react="✨ すごい！">✨ ว้าว!</button>
+        <button class="react-btn" data-react="❗ なるほど！">❗ อ๋อ!</button>
+        <button class="react-btn" data-react="😋 おいしそう！">😋 น่ากิน!</button>
+        <button class="react-btn" data-react="👏 <ruby>拍手<rt>はくしゅ</rt></ruby>〜！">👏 ปรบมือ</button>
+      </div>
+      <div class="ctrl-tools-grid">
+        <button class="ctrl-tool-btn" id="skipBtn">⚡ แสดงข้อความทันที</button>
+        <button class="ctrl-tool-btn" id="thaiBtn">🇹🇭 สลับคำแปลไทย</button>
+        <button class="ctrl-tool-btn" id="qrBtn">📱 ซ่อน/แสดง QR</button>
+        <button class="ctrl-tool-btn" id="fsBtn">⛶ เต็มจอ Host</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="vn-data.js"></script>
+  <script src="sync.js"></script>
+  <script>
+    (() => {
+      const scenes = window.VN_SCENES;
+      const hostsList = document.getElementById('hostsList');
+      const connStatus = document.getElementById('connStatus');
+      const transportLabel = document.getElementById('transportLabel');
+      const scriptBadge = document.getElementById('scriptBadge');
+      const scriptJa = document.getElementById('scriptJa');
+      const scriptTh = document.getElementById('scriptTh');
+      const scriptNext = document.getElementById('scriptNext');
+      const sceneGrid = document.getElementById('sceneGrid');
+      const polaroidCtrlGrid = document.getElementById('polaroidCtrlGrid');
+      const hostModePill = document.getElementById('hostModePill');
+      const startShowCtrlBtn = document.getElementById('startShowCtrlBtn');
+      const standbyCtrlBtn = document.getElementById('standbyCtrlBtn');
+      const endingCtrlBtn = document.getElementById('endingCtrlBtn');
+
+      let currentIndex = 0;
+      let connectedHostId = null;
+
+      function updateHostModeUI(mode) {
+        hostModePill.classList.remove('live', 'ending');
+        if (mode === 'live') {
+          hostModePill.textContent = '🟢 กำลังนำเสนอ (Live)';
+          hostModePill.classList.add('live');
+          startShowCtrlBtn.textContent = '🔄 เริ่มใหม่ตั้งแต่ต้น (Restart)';
+        } else if (mode === 'ending') {
+          hostModePill.textContent = '🏁 หน้าจบการนำเสนอ';
+          hostModePill.classList.add('ending');
+          startShowCtrlBtn.textContent = '🔄 เริ่มนำเสนอใหม่ (Restart)';
+        } else {
+          hostModePill.textContent = '⏳ หน้าเตรียมพร้อม (Standby)';
+          startShowCtrlBtn.textContent = '▶ เริ่มนำเสนอ (Start Show)';
+        }
+      }
+
+      function renderScript(index) {
+        if (index < 0) index = 0;
+        if (index >= scenes.length) index = scenes.length - 1;
+        currentIndex = index;
+        const s = scenes[index];
+        scriptBadge.textContent = `${s.chapter} / 0${scenes.length} — ${s.locationTh}`;
+        scriptJa.innerHTML = s.scriptJa;
+        scriptTh.textContent = s.scriptTh;
+
+        const next = scenes[index + 1];
+        scriptNext.innerHTML = next
+          ? `ฉากถัดไป (${next.chapter}): ${next.scriptJa}`
+          : '🏁 ถึงฉากสุดท้ายแล้ว (จบการนำเสนอ)';
+
+        // Render clickable Polaroid thumbnails for current scene
+        polaroidCtrlGrid.innerHTML = (s.cards || []).map((c, ci) => `
+          <button type="button" class="ctrl-polaroid-btn" data-card-idx="${ci}">
+            <img src="${c.img}" alt="${c.labelPlain || ''}" />
+            <span class="cp-ja">${c.labelJa}</span>
+            <span class="cp-th">${c.labelTh || ''}</span>
+          </button>
+        `).join('') || '<div class="empty-hosts">ไม่มีภาพโพลารอยด์ในฉากนี้</div>';
+
+        polaroidCtrlGrid.querySelectorAll('.ctrl-polaroid-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ctrlSync.sendCommand('openPolaroid', { cardIndex: Number(btn.dataset.cardIdx) });
+          });
+        });
+
+        document.querySelectorAll('.scene-jump-btn').forEach((btn, i) => {
+          btn.classList.toggle('active', i === index);
+        });
+      }
+
+      // Render Scene 1-7 jump buttons
+      scenes.forEach((s, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'scene-jump-btn' + (i === 0 ? ' active' : '');
+        btn.textContent = String(i + 1);
+        btn.title = s.locationTh;
+        btn.addEventListener('click', () => {
+          renderScript(i);
+          ctrlSync.sendCommand('goto', { index: i });
+        });
+        sceneGrid.appendChild(btn);
+      });
+
+      function renderHosts(list) {
+        if (!list.length) {
+          hostsList.innerHTML = '<div class="empty-hosts">ยังไม่พบ Host ที่เปิดอยู่ — เปิดหน้า host.html บนคอมก่อนแล้วกด "สแกนใหม่"</div>';
+          return;
+        }
+        hostsList.innerHTML = '';
+        list.forEach((h) => {
+          const item = document.createElement('button');
+          item.className = 'host-item' + (h.hostId === connectedHostId ? ' active' : '');
+          const sourceLabel = h.source === 'lan' ? 'LAN Wi-Fi' : h.source === 'browser' ? 'Same Browser' : 'Cloud Online';
+          item.innerHTML = `
+            <div>
+              <strong>${h.name || h.hostId}</strong>
+              <span>ฉาก ${(h.sceneIndex ?? 0) + 1}/${h.totalScenes || 7} • ${h.sceneTitle || ''}</span>
+            </div>
+            <span class="source-tag">${sourceLabel}</span>
+          `;
+          item.addEventListener('click', () => connectHost(h.hostId));
+          hostsList.appendChild(item);
+        });
+      }
+
+      function connectHost(hostId) {
+        connectedHostId = hostId;
+        connStatus.textContent = `● เชื่อมกับ ${hostId}`;
+        connStatus.classList.add('connected');
+        ctrlSync.connectToHost(hostId);
+        setTimeout(() => ctrlSync.sendCommand('controllerHello'), 250);
+        ctrlSync.scanHosts();
+      }
+
+      const ctrlSync = new window.VNControllerSync({
+        onHostsList: (list) => {
+          renderHosts(list);
+          // Auto-connect if URL ?host= was passed or only 1 host found and not yet connected
+          const urlHost = new URLSearchParams(location.search).get('host');
+          if (!connectedHostId && urlHost) {
+            const match = list.find((h) => h.hostId === urlHost);
+            if (match) connectHost(match.hostId);
+          } else if (!connectedHostId && list.length === 1) {
+            connectHost(list[0].hostId);
+          }
+        },
+        onStateUpdate: (state) => {
+          if (state.mode) {
+            updateHostModeUI(state.mode);
+          }
+          if (typeof state.sceneIndex === 'number') {
+            renderScript(state.sceneIndex);
+          }
+        },
+        onTransportChange: (info) => {
+          const channels = [];
+          if (info.local) channels.push('LAN Wi-Fi');
+          if (info.cloud) channels.push('Cloud WebSocket');
+          transportLabel.textContent = channels.length
+            ? `โหมดค้นหา: ${channels.join(' + ')}`
+            : 'โหมดค้นหา: Same-Browser / กำลังต่อ Cloud...';
+        }
+      });
+
+      document.getElementById('scanBtn').addEventListener('click', () => ctrlSync.scanHosts());
+      startShowCtrlBtn.addEventListener('click', () => {
+        renderScript(0);
+        updateHostModeUI('live');
+        ctrlSync.sendCommand('startShow');
+      });
+      standbyCtrlBtn.addEventListener('click', () => {
+        updateHostModeUI('standby');
+        ctrlSync.sendCommand('showStandby');
+      });
+      endingCtrlBtn.addEventListener('click', () => {
+        updateHostModeUI('ending');
+        ctrlSync.sendCommand('showEnding');
+      });
+      document.getElementById('prevBtn').addEventListener('click', () => {
+        if (currentIndex > 0) renderScript(currentIndex - 1);
+        ctrlSync.sendCommand('prev');
+      });
+      document.getElementById('nextBtn').addEventListener('click', () => {
+        if (currentIndex < scenes.length - 1) renderScript(currentIndex + 1);
+        ctrlSync.sendCommand('next');
+      });
+      document.getElementById('closePolaroidCtrlBtn').addEventListener('click', () => ctrlSync.sendCommand('closePolaroid'));
+      document.getElementById('skipBtn').addEventListener('click', () => ctrlSync.sendCommand('skip'));
+      document.getElementById('thaiBtn').addEventListener('click', () => ctrlSync.sendCommand('toggleThai'));
+      document.getElementById('qrBtn').addEventListener('click', () => ctrlSync.sendCommand('toggleQr'));
+      document.getElementById('fsBtn').addEventListener('click', () => ctrlSync.sendCommand('toggleFullscreen'));
+
+      // Fine-grained Audio & Video Controls
+      document.getElementById('replayAudioBtn').addEventListener('click', () => ctrlSync.sendCommand('replayAudio'));
+      document.getElementById('pauseAudioBtn').addEventListener('click', () => ctrlSync.sendCommand('togglePauseAudio'));
+      document.getElementById('toggleAudioCtrlBtn').addEventListener('click', () => ctrlSync.sendCommand('toggleAudio'));
+      document.getElementById('toggleMotionCtrlBtn').addEventListener('click', () => ctrlSync.sendCommand('toggleMotion'));
+      document.getElementById('playIntroCtrlBtn').addEventListener('click', () => {
+        updateHostModeUI('live');
+        ctrlSync.sendCommand('playIntro');
+      });
+      document.getElementById('playOutroCtrlBtn').addEventListener('click', () => ctrlSync.sendCommand('playOutro'));
+
+      const volumeSlider = document.getElementById('volumeSlider');
+      const volumeLabel = document.getElementById('volumeLabel');
+      let volTimer = null;
+      volumeSlider.addEventListener('input', () => {
+        const pct = Number(volumeSlider.value);
+        volumeLabel.textContent = `${pct}%`;
+        if (volTimer) clearTimeout(volTimer);
+        volTimer = setTimeout(() => {
+          ctrlSync.sendCommand('setVolume', { value: pct / 100 });
+        }, 60);
+      });
+
+      // 16:9 Remote Touchpad & Laser Pointer (Drag to move, Tap to click on Host!)
+      const touchpadSurface = document.getElementById('touchpadSurface');
+      const touchpadDot = document.getElementById('touchpadDot');
+      let padX = 0.5;
+      let padY = 0.5;
+      let padDown = false;
+      let padDownTime = 0;
+      let padStartX = 0;
+      let padStartY = 0;
+      let padMovedDist = 0;
+      let lastPadSend = 0;
+
+      function updatePadDot(nx, ny, show = true) {
+        padX = Math.max(0, Math.min(1, nx));
+        padY = Math.max(0, Math.min(1, ny));
+        touchpadDot.style.left = `${(padX * 100).toFixed(2)}%`;
+        touchpadDot.style.top = `${(padY * 100).toFixed(2)}%`;
+        touchpadDot.classList.toggle('visible', show);
+      }
+
+      function sendPointerMove(nx, ny, force = false) {
+        const now = Date.now();
+        if (!force && now - lastPadSend < 36) return;
+        lastPadSend = now;
+        ctrlSync.sendCommand('pointerMove', { x: Number(nx.toFixed(4)), y: Number(ny.toFixed(4)), visible: true });
+      }
+
+      function getNormPos(e) {
+        const rect = touchpadSurface.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+          y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+        };
+      }
+
+      touchpadSurface.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        touchpadSurface.setPointerCapture?.(e.pointerId);
+        padDown = true;
+        padDownTime = Date.now();
+        padStartX = e.clientX;
+        padStartY = e.clientY;
+        padMovedDist = 0;
+        const pos = getNormPos(e);
+        updatePadDot(pos.x, pos.y, true);
+        sendPointerMove(pos.x, pos.y, true);
+      });
+
+      touchpadSurface.addEventListener('pointermove', (e) => {
+        if (!padDown) return;
+        e.preventDefault();
+        padMovedDist += Math.hypot(e.clientX - padStartX, e.clientY - padStartY);
+        padStartX = e.clientX;
+        padStartY = e.clientY;
+        const pos = getNormPos(e);
+        updatePadDot(pos.x, pos.y, true);
+        sendPointerMove(pos.x, pos.y, false);
+      });
+
+      touchpadSurface.addEventListener('pointerup', (e) => {
+        if (!padDown) return;
+        padDown = false;
+        const elapsed = Date.now() - padDownTime;
+        const pos = getNormPos(e);
+        updatePadDot(pos.x, pos.y, true);
+        if (elapsed < 260 && padMovedDist < 12) {
+          ctrlSync.sendCommand('pointerClick', { x: Number(pos.x.toFixed(4)), y: Number(pos.y.toFixed(4)) });
+        } else {
+          sendPointerMove(pos.x, pos.y, true);
+        }
+      });
+
+      touchpadSurface.addEventListener('pointercancel', () => { padDown = false; });
+
+      document.getElementById('tapClickBtn').addEventListener('click', () => {
+        ctrlSync.sendCommand('pointerClick', { x: Number(padX.toFixed(4)), y: Number(padY.toFixed(4)) });
+      });
+      document.getElementById('centerCursorBtn').addEventListener('click', () => {
+        updatePadDot(0.5, 0.5, true);
+        sendPointerMove(0.5, 0.5, true);
+      });
+      document.getElementById('hideCursorBtn').addEventListener('click', () => {
+        touchpadDot.classList.remove('visible');
+        ctrlSync.sendCommand('pointerMove', { x: padX, y: padY, visible: false });
+      });
+
+      document.querySelectorAll('.react-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ctrlSync.sendCommand('react', { label: btn.dataset.react });
+        });
+      });
+
+      const urlHost = new URLSearchParams(location.search).get('host');
+      if (urlHost) {
+        connectedHostId = urlHost;
+        connStatus.textContent = `● เชื่อมกับ ${urlHost}`;
+        connStatus.classList.add('connected');
+      }
+
+      renderScript(0);
+      ctrlSync.start().then(() => {
+        if (urlHost) {
+          ctrlSync.connectToHost(urlHost);
+          setTimeout(() => ctrlSync.sendCommand('controllerHello'), 350);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

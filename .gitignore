@@ -1,0 +1,8 @@
+# Local archive of raw sources, build scripts, and unused drafts (not needed for web hosting)
+_archive/
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
